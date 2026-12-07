@@ -61,9 +61,13 @@ arrow "edit in a text editor" ljust from (Pik.x, You.n.y) to Pik.s + (0, wave)
 arrow "edit in PowerPoint" rjust from (Pptx.x, You.n.y) to Pptx.s + (0, wave)
 ```
 
-[docs/examples/japan-capitals.md](https://github.com/mkyutani/pikslide/blob/main/docs/examples/japan-capitals.md)
-is a slide Claude Code drew this way, in one run, with the prompt it was
-given. [docs/](https://github.com/mkyutani/pikslide/tree/main/docs) has
+Claude Code drew four slides this way, each in one run from one prompt,
+shown with it:
+[an expense claim's approval](https://github.com/mkyutani/pikslide/blob/main/docs/examples/expense-approval.md),
+[a product launch](https://github.com/mkyutani/pikslide/blob/main/docs/examples/product-launch.md),
+[an outage's response](https://github.com/mkyutani/pikslide/blob/main/docs/examples/incident-response.md)
+and [the citric acid cycle](https://github.com/mkyutani/pikslide/blob/main/docs/examples/citric-acid-cycle.md).
+[docs/](https://github.com/mkyutani/pikslide/tree/main/docs) has
 a [tutorial](https://github.com/mkyutani/pikslide/tree/main/docs/tutorial)
 and more examples, and `pikslide --help recipes` a recipe for each kind
 of diagram.

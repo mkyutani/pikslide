@@ -363,9 +363,12 @@ check again, without looking at the picture.
   `--help fill`). `pikslide --help keywords` lists them all.
 - `pikslide --help recipes`: data flow diagrams, flowcharts and system
   architecture, to copy and adapt.
-- Drawing with an LLM: the [README](../../README.md), and
-  [japan-capitals.md](../examples/japan-capitals.md), a slide Claude Code
-  drew from one prompt.
+- Drawing with an LLM: the [README](../../README.md), and four slides
+  Claude Code drew, each from one prompt:
+  [an expense claim's approval](../examples/expense-approval.md),
+  [a product launch](../examples/product-launch.md),
+  [an outage's response](../examples/incident-response.md) and
+  [the citric acid cycle](../examples/citric-acid-cycle.md).
 
 ---
 

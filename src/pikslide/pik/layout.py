@@ -29,6 +29,7 @@ from __future__ import annotations
 import difflib
 import math
 import os
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from functools import lru_cache, wraps
@@ -419,6 +420,16 @@ class Shape:
     text_colors: list[Color | None] = field(default_factory=list)
     """Each of `.texts`' own `color` (index for index), or None for
     `.text_color`; see string_color()."""
+    text_links: list[str | None] = field(default_factory=list)
+    """Each of `.texts`' own `href` (index for index), or None for a
+    string that links nowhere (issue #91); see string_link()."""
+    link: str | None = None
+    """`link` (issue #91): where the object links to, as a click target in
+    a slide show. A block's goes to each object drawn in it that has none
+    of its own (_hand_down_links())."""
+    link_owner: "Shape | None" = field(default=None, compare=False, repr=False)
+    """The block whose `link` the object's is, when the block handed it
+    down; None for its own (written_links())."""
     just: str | None = None
     """`ljust`/`rjust` (docs/spec.md SS3.1), for all of `.texts` at once;
     also present in each text's own flags, for a renderer's alignment."""
@@ -1110,6 +1121,8 @@ def eval_expr(e: ast.Expr, ctx: _Ctx) -> PikValue | None:
         # An undefined variable is an error, not a silent 0.0. "did you mean accent1?" for a typo'd
         # `accent7` is docs/spec.md SS3.3's own example of this.
         if e.name not in ctx.vars:
+            if e.name in RENAMED_VARIABLES:
+                raise LayoutError(f"no such variable: {e.name}; it is {RENAMED_VARIABLES[e.name]} now")
             raise LayoutError(f"no such variable: {e.name}{_did_you_mean(e.name, ctx.vars.keys())}")
         return ctx.vars[e.name]
     if isinstance(e, ast.BinOp):
@@ -1138,6 +1151,12 @@ def eval_expr(e: ast.Expr, ctx: _Ctx) -> PikValue | None:
         shape = resolve_object(e.obj, ctx)
         return _PROP_GETTERS.get(e.prop, lambda s: 0.0)(shape)
     raise LayoutError(f"cannot evaluate expression node: {type(e).__name__}")
+
+
+RENAMED_VARIABLES = {"followed": "hlinkfollowed"}
+"""The prelude's variables that have another name now, each with it:
+`followed`, `hlink`'s pair, since `link` became an attribute (issue #91;
+`link` itself the parser tells of)."""
 
 
 def _did_you_mean(name: str, candidates) -> str:
@@ -1995,6 +2014,9 @@ class _Build:
     the finished shape to sit immediately before it once `_layout_object()`
     returns, since it isn't in any pool yet at attribute-application time."""
     mtpath: int = 0  # bitmask on the *current* point: 1 = x already set, 2 = y already set
+    link: ast.Link | None = None
+    """The object's `link`, as written: an error on a text with no strings
+    (issue #91), which only the whole attribute list tells."""
 
 
 def _start_point(shape: Shape, build: "_Build") -> tuple[float, float]:
@@ -2050,15 +2072,106 @@ def arrowheads(shape: Shape) -> tuple[tuple[str, str | None], tuple[str, str | N
 _NO_STROKE = {"text": "a text", "image": "an image", "move": "a move", "block": "a block"}
 
 
-def _add_text(shape: Shape, text: str, flags: list[str], color: ast.Expr | None, ctx: _Ctx) -> None:
+def _add_text(shape: Shape, text: str, flags: list[str], color: ast.Expr | None, ctx: _Ctx,
+              href: str | None = None) -> None:
     shape.texts.append((text, list(flags)))
     shape.text_colors.append(_as_color(eval_expr(color, ctx)) if color is not None else None)
+    shape.text_links.append(check_link_target(href, "href") if href is not None else None)
 
 
-def string_color(shape: Shape, i: int) -> Color | None:
-    """The color `shape.texts[i]` is drawn in: its own, else the object's."""
+def string_color(shape: Shape, i: int, slides: int | None = None) -> Color | None:
+    """The color `shape.texts[i]` is drawn in: its own, else the object's.
+    A string that links somewhere with no color of its own is drawn in the
+    theme's hyperlink color instead (issue #91), in a deck of `slides`
+    slides if given (see string_link())."""
     own = shape.text_colors[i] if i < len(shape.text_colors) else None
-    return own if own is not None else shape.text_color
+    if own is not None:
+        return own
+    return HYPERLINK_COLOR if string_link(shape, i, slides) is not None else shape.text_color
+
+
+HYPERLINK_COLOR = Color(theme_slot="hlink")
+"""The color PowerPoint draws a hyperlink in, whatever its text's own: the
+theme's (checked)."""
+
+
+def string_link(shape: Shape, i: int, slides: int | None = None) -> str | None:
+    """Where `shape.texts[i]` links to, its `href` (issue #91), or None. In
+    a deck of `slides` slides, if given, a link to a slide it lacks is left
+    out, and the string drawn as one that links nowhere."""
+    target = shape.text_links[i] if i < len(shape.text_links) else None
+    if target is not None and slides is not None and (slide_number(target) or 0) > slides:
+        return None
+    return target
+
+
+# ---------------------------------------------------------------------------
+# Links (issue #91): `link` on an object, `href` on a string
+# ---------------------------------------------------------------------------
+
+SHOW_JUMPS = {"#next": "nextslide", "#previous": "previousslide", "#first": "firstslide", "#last": "lastslide"}
+"""The slide-show jumps a link can make, by how a target names them, each
+with the jump PowerPoint writes for it (`ppaction://hlinkshowjump?jump=`)."""
+
+_SLIDE_NUMBER = re.compile(r"#([1-9][0-9]*)")
+
+
+def check_link_target(target: str, word: str) -> str:
+    """`target`, as `link` or `href` (`word`) gave it, if it is one: a
+    slide-show jump (SHOW_JUMPS), a slide by its number (`#3`), or
+    anything else that isn't empty, a URL or a file's path, written as
+    given. Raises LayoutError otherwise."""
+    if not target.strip():
+        raise LayoutError(f"'{word}' needs a target: a URL, a file's path, or a slide such as #next or #3")
+    if target.startswith("#") and target not in SHOW_JUMPS and _SLIDE_NUMBER.fullmatch(target) is None:
+        raise LayoutError(f"unknown slide '{target}' after '{word}': use #next, #previous, #first, #last, "
+                          f"or a slide's number, such as #3")
+    return target
+
+
+def slide_number(target: str) -> int | None:
+    """The slide `target` names by its number (`#3`: 3), or None for any
+    other target."""
+    match = _SLIDE_NUMBER.fullmatch(target)
+    return int(match.group(1)) if match else None
+
+
+def _hand_down_links(shapes: list[Shape], owner: Shape | None = None) -> None:
+    """Give each object drawn in a block with a `link`, `owner`, the
+    block's, unless it has its own (issue #91): a PowerPoint group can't
+    hold a link, and a block without `group` has no shape at all."""
+    for shape in shapes:
+        if shape.kind == "block":
+            _hand_down_links(shape.sublist, shape if shape.link is not None else owner)
+        elif shape.link is None and owner is not None and is_drawn(shape):
+            shape.link, shape.link_owner = owner.link, owner
+
+
+def written_links(shapes: list[Shape]) -> list[tuple[Shape, str, list[Shape]]]:
+    """Each link in `shapes` (LayoutResult.shapes) as the source writes it
+    (issue #91): the object it is written on, a block for one the block
+    handed down; its target; and the objects drawn that link to it so, by
+    their own `link` or `href`, in order. What a warning or an error about
+    a link is about, once, however many objects it went to."""
+    links: dict[tuple[int, str], tuple[Shape, str, list[Shape]]] = {}
+    for shape in flatten_shapes(shapes):
+        written = [(shape.link_owner or shape, shape.link)] if shape.link is not None else []
+        written += [(shape, target) for target in shape.text_links if target is not None]
+        for owner, target in written:
+            _owner, _target, objects = links.setdefault((id(owner), target), (owner, target, []))
+            if shape not in objects:
+                objects.append(shape)
+    return list(links.values())
+
+
+def _warn_of_web_names(shapes: list[Shape], ctx: _Ctx) -> None:
+    """Warn of a target that is a web site's name with no scheme, which
+    PowerPoint would open as a file beside the deck (issue #91)."""
+    for owner, target, objects in written_links(shapes):
+        if target.lower().startswith("www."):
+            ctx.warnings.append(LayoutWarning(
+                f"{owner.name} links to '{target}', a file beside the deck: a web page needs "
+                f"https:// in front of it", tuple(o.name or "" for o in objects)))
 
 
 # The objects that stay round: width, height, radius and diameter each set
@@ -2168,7 +2281,7 @@ def _apply_attribute(attr: ast.Attribute, shape: Shape, build: "_Build", ctx: _C
         else:
             shape.end_head = (attr.kind, attr.size)
     elif isinstance(attr, ast.TextAttribute):
-        _add_text(shape, attr.text, attr.flags, attr.color, ctx)
+        _add_text(shape, attr.text, attr.flags, attr.color, ctx, attr.href)
     elif isinstance(attr, ast.Fit):
         build.fit = True
     elif isinstance(attr, ast.Behind):
@@ -2177,6 +2290,11 @@ def _apply_attribute(attr: ast.Attribute, shape: Shape, build: "_Build", ctx: _C
         if shape.kind != "image":
             raise LayoutError("'alt' is only valid on an image")
         shape.alt_text = attr.text
+    elif isinstance(attr, ast.Link):
+        if shape.kind in NOT_RENDERED:
+            raise LayoutError(f"'link' on {_a(shape.kind)}, which draws nothing to click")
+        shape.link = check_link_target(attr.target, "link")
+        build.link = attr
     elif isinstance(attr, ast.Adjust):
         _apply_adjust(shape, attr, ctx)
     elif isinstance(attr, ast.Tip):
@@ -2374,7 +2492,7 @@ def _layout_object(stmt: ast.ObjectStatement, direction: int, prev: Shape | None
         shape = Shape(kind="text", name=None, cx=0.0, cy=0.0, w=0.0, h=0.0,
                       sw=ctx.vars["thickness"], fill=ctx.vars["fill"], color=ctx.vars["stroke"],
                       text_color=ctx.vars["color"])
-        _add_text(shape, base.text, base.flags, base.color, ctx)
+        _add_text(shape, base.text, base.flags, base.color, ctx, base.href)
         is_line = False
     elif isinstance(base, ast.ShapeBase):
         shape = Shape(kind="shape", name=None, cx=0.0, cy=0.0, w=0.0, h=0.0,
@@ -2417,6 +2535,8 @@ def _layout_object(stmt: ast.ObjectStatement, direction: int, prev: Shape | None
     for attr in stmt.attributes:
         _apply_attribute(attr, shape, build, ctx)
     ctx.current = None
+    if build.link is not None and shape.kind == "text" and not shape.texts:
+        raise LayoutError("'link' on a text with no strings, which draws nothing to click", build.link.where)
     if build.connector_path is not None:
         if not shape.attach:
             raise LayoutError(f"'path {build.connector_path}' is the form of an attached line's connector: "
@@ -2901,6 +3021,8 @@ def resolve_layout(
     shapes, _direction, _bbox = _layout_statements(doc.statements, DIR_RIGHT, ctx)
     flat = flatten_shapes(shapes)
     _attach_lines(flat, ctx)
+    _hand_down_links(shapes)
+    _warn_of_web_names(shapes, ctx)
     if flat:
         x0 = min(s.bbox[0] for s in flat)
         y0 = min(s.bbox[1] for s in flat)

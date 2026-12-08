@@ -24,7 +24,8 @@ deck draws it onto a slide of its own through the library (§6).
 ### Scope of v1
 
 v1 covers theme colors and fonts (§3.3), an editable structure of shape
-names, groups and z-order (§3.1), preset shapes (§3.4), and images and icons (§3.5).
+names, groups and z-order (§3.1), preset shapes (§3.4), images and icons
+(§3.5), and links (§3.9).
 
 Placement is sequential and relative: objects are placed one after another
 and relative to one another. Humans and LLMs
@@ -43,8 +44,8 @@ written in a `.pik`; see §4.
   first (§3.7), so a program can override them. An undefined name is an
   error. Arithmetic on a color (`primary + 1`) is an error too.
 - **New words are reserved.** The words `shape`, `image`, `include`, `alt`,
-  `theme`, `major`, `medium`, `large`, `lighter`, `darker`, `none` and
-  `off` are ordinary reserved words: they cannot be used as variable or
+  `link`, `href`, `theme`, `major`, `medium`, `large`, `lighter`, `darker`,
+  `none` and `off` are ordinary reserved words: they cannot be used as variable or
   macro names. Names such as `accent1` are not among them; the prelude
   defines those as ordinary variables (§3.7). Nor are the names of points
   (`n`, `ne`, `c`, …) and `x` and `y`: each is a point or a coordinate
@@ -286,8 +287,8 @@ box "Outline"  fill bg1 stroke text1
   that adds one needs only a new definition (`dk3 = theme "dk3"`), not a
   language change.
 - **Names come from the prelude.** `accent1`–`accent6`, `text1`, `text2`,
-  `bg1`, `bg2`, `link` and `followed` are ordinary variables the prelude
-  defines (`text1 = theme "tx1"`, `link = theme "hlink"`). They can be
+  `bg1`, `bg2`, `hlink` and `hlinkfollowed` are ordinary variables the prelude
+  defines (`text1 = theme "tx1"`, `hlink = theme "hlink"`). They can be
   overridden, and more can be added.
 - **Modifiers** `lighter N%` / `darker N%` apply to any color: a theme
   color, a hex color, or a variable holding one. They follow the PowerPoint
@@ -658,44 +659,44 @@ included file (§3.6): definitions only.
 
 ```pikslide
 # prelude.pik (excerpt)
-black      = 0x000000
-red        = 0xff0000
-lightblue  = 0xadd8e6
+black         = 0x000000
+red           = 0xff0000
+lightblue     = 0xadd8e6
 
-accent1    = theme "accent1"   # accent2 … accent6 likewise
-text1      = theme "tx1"
-text2      = theme "tx2"
-bg1        = theme "bg1"
-bg2        = theme "bg2"
-link       = theme "hlink"
-followed   = theme "folHlink"
+accent1       = theme "accent1"   # accent2 … accent6 likewise
+text1         = theme "tx1"
+text2         = theme "tx2"
+bg1           = theme "bg1"
+bg2           = theme "bg2"
+hlink         = theme "hlink"
+hlinkfollowed = theme "folHlink"
 
-boxwid     = 0.75
-linewid    = 0.5
-thickness  = 0.015
-fill       = none
-color      = text1     # text
-stroke     = text1     # lines and outlines
-margin     = 0.1       # text to sides
-vmargin    = 0.05      # text to top and bottom
+boxwid        = 0.75
+linewid       = 0.5
+thickness     = 0.015
+fill          = none
+color         = text1     # text
+stroke        = text1     # lines and outlines
+margin        = 0.1       # text to sides
+vmargin       = 0.05      # text to top and bottom
 
-small      = 9pt
-medium     = 10.5pt
-large      = 12pt
+small         = 9pt
+medium        = 10.5pt
+large         = 12pt
 
-layout     = ""
-typeface   = ""
-lang       = "ja-JP"
+layout        = ""
+typeface      = ""
+lang          = "ja-JP"
 
-primary    = text2
-emphasis   = accent1
+primary       = text2
+emphasis      = accent1
 ```
 
 - **It defines the CSS color names** as variables holding colors. Nothing
   about color names is special in the language: `red` is a variable, like
   `boxwid`.
 - **It defines the theme-color names** `accent1`–`accent6`, `text1`, `text2`,
-  `bg1`, `bg2`, `link` and `followed`, with `theme` (§3.3). They are ordinary
+  `bg1`, `bg2`, `hlink` and `hlinkfollowed`, with `theme` (§3.3). They are ordinary
   variables, so a template's settings file can redefine or add them.
 - **It defines the built-in defaults.** Default object sizes and drawing
   style (`boxwid`, `linewid`, `charwid`, `margin`, `vmargin`, `thickness`,
@@ -831,6 +832,63 @@ warning       = accent5    # any further names the template wants
   theme colors: `primary = text2`, or `primary = accent2 lighter 40%`. A
   value that is a theme color stays linked to the theme, so switching the
   template's theme restyles the diagram.
+
+### 3.9 Links: `link` and `href`
+
+An object, or one of its strings, can link somewhere, as PowerPoint's
+*Link* does: to a web page, a file, or another slide of the deck.
+
+```pikslide
+Api: box "Order API" link "https://example.com/api"     # the box is a click target
+box "Spec" "see the docs" href "https://example.com/docs"  # its second string is a hyperlink
+box "Next" link "#next"                                 # a slide show goes on to the next slide
+```
+
+- **`link TARGET`** is an object attribute. The object links to TARGET as a
+  click target in a slide show, and looks no different (`a:hlinkClick` on
+  its `p:cNvPr`). On a line, the text boxes of its labels (§3.1) link too,
+  and on an image, the text box over it. On a `[ … ]` block, grouped or
+  not, it goes to each object drawn in it that has no `link` of its own: a
+  PowerPoint group can't hold a link itself. It is an error on a `move` and
+  on a `text` with no strings, which draw nothing to click, and a second
+  `link` on one object is an error.
+- **`href TARGET`** is a string attribute, as `color` is: the string right
+  before it links to TARGET (`a:hlinkClick` on its run). PowerPoint draws a
+  hyperlink underlined and in the theme's hyperlink color (`hlink`),
+  whatever the run's own color (checked), so pikslide draws it so too. A
+  string with a `color` of its own keeps that color, still underlined:
+  written with PowerPoint's hyperlink-color extension (`ahyp:hlinkClr
+  val="tx"`), which PowerPoint 2019 and later read; an earlier one shows
+  the theme's color. A second `href` on one string is an error.
+- **Targets**, for both:
+
+  | TARGET | Links to |
+  |---|---|
+  | `#next`, `#previous`, `#first`, `#last` | that slide of a slide show (`ppaction://hlinkshowjump`) |
+  | `#N`, a number from 1 | the deck's slide N (`ppaction://hlinksldjump`) |
+  | anything else | a URL (`https:`, `mailto:`, …) or a file by its path from the deck, written as given |
+
+  Any other target that starts with `#`, and an empty one, is an error. A
+  target written as given is not checked: PowerPoint reads one with spaces
+  or Japanese in it as it is (checked). One that starts with `www.` is a
+  warning: PowerPoint would open it as a file beside the deck, and a web
+  page needs `https://` in front of it.
+- **A slide by its number.** The deck the command writes has one slide
+  (§4), so a link to any other is left out of it, and a string whose link
+  it is is drawn as one that links nowhere, with a warning that the deck
+  is a stand-in for one that has the slide: `--strict` makes it an
+  error. `render_into()` (§6) links to the slide of that number in the
+  deck it draws into, and raises `LayoutError` before drawing anything if
+  the deck doesn't have it yet.
+- **`--check`** (§5) gives an object's `link`, and its strings' `href`s as
+  a list beside its `text`, `null` for a string with none.
+- **`--renderer direct`** (§4) draws an `href` string underlined, as
+  PowerPoint does, and its PDF links as PowerPoint's own PDF does
+  (checked): an object's box, or a line and its labels, and a string's
+  line, each to its URL or file. Where an object links somewhere, its
+  strings' links are left out, as PowerPoint's PDF leaves them out. A
+  slide-show jump, and `#1`, go to the page, the PDF's only one, even
+  `#next`, as in PowerPoint's; a link to another slide goes nowhere.
 
 ## 4. Output model
 
@@ -969,7 +1027,9 @@ Humans and LLMs both need errors they can act on.
   line's points, tip last, whose bends can be too; or a line's `points`,
   and its `labels`, each an `x`, `y`, `wid` and `ht`, which can stick out
   past it, and for an `aligned` line's, the `angle` it is turned to, with
-  `wid` and `ht` the box round it turned. The box round all of these is all that is drawn. Without
+  `wid` and `ht` the box round it turned. The box round all of these is all that is drawn. An
+  object that links somewhere has its `link`, and one whose strings do,
+  their `href`s, a list beside its `text` (§3.9). Without
   `--check`, diagnostics are plain text.
 - An error names the help topics that explain it (`see: pikslide --help
   box`; in JSON, each error's `help` list): the syntax error's statement
@@ -1006,7 +1066,9 @@ Humans and LLMs both need errors they can act on.
   EMU as python-pptx measures a slide. A diagram is never scaled (§4).
   Each shape is named as §3.1 says, with `-<name_suffix>` after it when
   `name_suffix=` is given, and `render_into()` returns each object's name
-  mapped to the one its shape got.
+  mapped to the one its shape got. A link to a slide by its number (§3.9)
+  is to that slide of the deck `slide` is in; one the deck doesn't have is
+  a `LayoutError`, raised before anything is drawn.
 
   `result.objects()` and `result.warnings()` are `--check`'s object list
   and warnings (§5). The box round the objects is all that is drawn, so a

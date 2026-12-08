@@ -366,11 +366,13 @@ class TextAttribute(Attribute):
     """One of an object's strings, with its string attributes
     (docs/grammar.md, Objects): `flags` are the slot/size/style words
     ('above', 'below', 'center', 'small', 'bold', ...), `color` its own
-    `color` if given (None: the object's text color)."""
+    `color` if given (None: the object's text color), and `href` where it
+    links to, if anywhere (issue #91)."""
 
     text: str
     flags: list[str]
     color: Expr | None = None
+    href: str | None = None
 
 
 @dataclass
@@ -461,6 +463,14 @@ class Alt(Attribute):
 
 
 @dataclass
+class Link(Attribute):
+    """``link STRING`` (ext, issue #91): where the object links to, as a
+    click target in a slide show. Checked in the layout stage."""
+
+    target: str
+
+
+@dataclass
 class At(Attribute):
     position: Position
 
@@ -523,6 +533,7 @@ class TextBase(Basetype):
     text: str
     flags: list[str]
     color: Expr | None = None
+    href: str | None = None
 
 
 @dataclass

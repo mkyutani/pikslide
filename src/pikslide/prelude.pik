@@ -177,8 +177,8 @@ text1 = theme "tx1"
 text2 = theme "tx2"
 bg1 = theme "bg1"
 bg2 = theme "bg2"
-link = theme "hlink"
-followed = theme "folHlink"
+hlink = theme "hlink"
+hlinkfollowed = theme "folHlink"
 
 # --- Built-in defaults ---------------------------------------------------
 # Default object sizes and drawing style, all in inches. `margin` and

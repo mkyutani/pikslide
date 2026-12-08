@@ -282,8 +282,8 @@ class Parser:
         """text ::= STRING { string-attr }: a line of text, and the string
         attributes that belong to it."""
         text = unescape_string(self.advance().text)
-        flags, color = self.parse_string_attrs()
-        return ast.TextAttribute(text, flags, color)
+        flags, color, href = self.parse_string_attrs()
+        return ast.TextAttribute(text, flags, color, href)
 
     def _check_misplaced_attribute(self) -> None:
         """A clearer error than "unexpected token" for the words that are
@@ -291,7 +291,7 @@ class Parser:
         t = self.peek()
         if t is None:
             return
-        if t.type in _STRING_ATTR_NAME or t.type == TokType.COLOR:
+        if t.type in _STRING_ATTR_NAME or t.type in (TokType.COLOR, TokType.HREF):
             self._error(f"'{t.text}' is a string attribute: write it right after the string it applies to")
         if t.type in _STROKE_ONLY:
             self._error(f"'{t.text}' is a stroke attribute: write it after 'stroke' (e.g. 'stroke {t.text}')")
@@ -301,8 +301,8 @@ class Parser:
             return ast.ClassBase(self.advance().text)
         if self.at(TokType.STRING):
             text = unescape_string(self.advance().text)
-            flags, color = self.parse_string_attrs()
-            return ast.TextBase(text, flags, color)
+            flags, color, href = self.parse_string_attrs()
+            return ast.TextBase(text, flags, color, href)
         if self.at(TokType.LB):
             self.advance()
             statements = self.parse_statement_list()
@@ -330,11 +330,13 @@ class Parser:
             return self.advance().text
         self._error("expected a preset shape name")
 
-    def parse_string_attrs(self) -> tuple[list[str], ast.Expr | None]:
-        """The `string-attr`s after one STRING: its flags, and its own
-        `color` value if it has one."""
+    def parse_string_attrs(self) -> tuple[list[str], ast.Expr | None, str | None]:
+        """The `string-attr`s after one STRING: its flags, its own `color`
+        value if it has one, and its `href` target if it has one (issue
+        #91)."""
         flags: list[str] = []
         color: ast.Expr | None = None
+        href: str | None = None
         while True:
             t = self.peek()
             if t is None:
@@ -347,31 +349,43 @@ class Parser:
                     self._error("a string can have only one 'color'")
                 self.advance()
                 color = self.parse_color_value()
+            elif t.type == TokType.HREF:
+                if href is not None:
+                    self._error("a string can have only one 'href'")
+                self.advance()
+                href = unescape_string(self.expect(TokType.STRING).text)
             else:
                 break
-        return flags, color
+        return flags, color, href
 
     def parse_attribute_list(self) -> list[ast.Attribute]:
         attrs: list[ast.Attribute] = []
         if self._starts_expr():
             attrs.append(ast.LeadingDirection(self.parse_relexpr()))
         seen_at = False
+        seen_link = False
         justify: str | None = None
         while True:
             t = self.peek()
             # Semantic errors, reported where the second one is written:
-            # one position per object, and one side to justify to.
+            # one position per object, one target to link to, and one side
+            # to justify to.
             if t is not None and t.type == TokType.AT:
                 if seen_at:
                     self._error("an object can have only one 'at'")
                 seen_at = True
+            if t is not None and t.type == TokType.LINK:
+                if seen_link:
+                    self._error("an object can have only one 'link'")
+                seen_link = True
             if t is not None and t.type in (TokType.LJUST, TokType.RJUST):
                 name = _JUSTIFY_NAME[t.type]
                 if justify is not None and justify != name:
                     self._error("'ljust' and 'rjust' cannot both be given")
                 justify = name
-            # A string is never an attribute's argument here (`alt`, `theme`
-            # and `image` take theirs themselves): it's a line of text.
+            # A string is never an attribute's argument here (`alt`, `link`,
+            # `href`, `theme` and `image` take theirs themselves): it's a
+            # line of text.
             if t is not None and t.type == TokType.STRING:
                 attrs.append(self._parse_text())
                 continue
@@ -406,6 +420,7 @@ class Parser:
             else:
                 break
         if not attrs:
+            self._check_old_link_color()
             self._error("expected a color or a stroke attribute after 'stroke'")
         return attrs
 
@@ -518,6 +533,11 @@ class Parser:
             self.advance()
             text_tok = self.expect(TokType.STRING)
             return ast.Alt(unescape_string(text_tok.text))
+
+        if tt == TokType.LINK:
+            self.advance()
+            target_tok = self.expect(TokType.STRING)
+            return ast.Link(unescape_string(target_tok.text))
 
         if tt == TokType.ADJUST:
             self.advance()
@@ -693,7 +713,14 @@ class Parser:
                 self._error("'.property' is not valid on an edge or vertex reference")
             self._error("expected '.x', '.y', or '.property' after an object reference")
 
+        self._check_old_link_color()
         self._error("expected a number, variable, or expression")
+
+    def _check_old_link_color(self) -> None:
+        """A clearer error for `link` where a color goes: it was the
+        prelude's hyperlink color until it became an attribute (issue #91)."""
+        if self.at(TokType.LINK):
+            self._error("'link' is an attribute, not a color: the hyperlink color is hlink")
 
     def parse_relexpr(self) -> ast.RelExpr:
         e = self.parse_expr()

@@ -7,10 +7,11 @@ PowerPoint draws it: each preset's own outline (pik.outline), filled and
 outlined as the deck has it, its shaded faces shaded, turned and
 flipped; lines with their arrowheads, sized as PowerPoint sizes them;
 text in the fonts `fit` measured with, at the same sizes, where
-PowerPoint sets it; images. It draws on the slide the deck has, so a
---template's slide is its size, with the diagram in its content area;
-but not the template's background, its master's graphics or its
-placeholders.
+PowerPoint sets it, a hyperlink underlined; images. Its PDF links where
+the deck does, as PowerPoint's does. It draws on the slide the deck
+has, so a --template's slide is its size, with the diagram in its
+content area; but not the template's background, its master's graphics
+or its placeholders.
 
 It can differ from PowerPoint a little: where a line of text breaks, a
 baseline by a pixel or so, an arrowhead's or a curve's shape. And it
@@ -23,13 +24,16 @@ from __future__ import annotations
 import colorsys
 import io
 import math
+import re
 import subprocess
+import urllib.parse
 
-from PIL import Image, ImageChops, ImageDraw
+from PIL import Image, ImageChops, ImageDraw, PdfParser
 
 from .fonts import baseline_ratio
 from .pik.layout import (
     LINE_LIKE,
+    SHOW_JUMPS,
     Color,
     LayoutResult,
     Shape,
@@ -41,7 +45,9 @@ from .pik.layout import (
     label_angle,
     line_points,
     preset_of,
+    slide_number,
     string_color,
+    string_link,
 )
 from .pik.outline import outline
 from .pik.text_area import text_rect
@@ -50,6 +56,7 @@ from .pptx_writer import (
     FontRun,
     PilFontMetrics,
     _is_east_asian,
+    _label_corners,
     _line_label_rects,
     slide_setup,
 )
@@ -91,12 +98,34 @@ _EMBOLDEN = 1 / 55
 _DASH = (4.0, 3.0)
 _DOT = (1.0, 1.0)
 
+# A hyperlink's underline, as multiples of its text's size (measured on
+# PowerPoint's in Calibri and Yu Gothic at 20pt): how far below the
+# baseline its top is, and how thick it is; in vertical text, on the
+# column's right, how far in from its right edge.
+_UNDERLINE_BELOW = 0.11
+_UNDERLINE_THICKNESS = 0.06
+_UNDERLINE_INSET = 0.08
 
-def draw(result: LayoutResult, template_path: str | None = None, layout_name: str = "", dpi: int = DPI) -> Image.Image:
+# How far round a line a PDF's link to it reaches (inches), so that a
+# level line has a target to click.
+_LINE_LINK_REACH = 0.05
+
+# The slides of the deck it draws, the command's: a string's link to
+# another is left out of it, and the string drawn as one that links
+# nowhere (string_link()).
+_SLIDES = 1
+
+
+def draw(result: LayoutResult, template_path: str | None = None, layout_name: str = "", dpi: int = DPI,
+         links: list | None = None) -> Image.Image:
     """`result` drawn on its slide (pptx_writer.slide_setup()), `dpi`
-    pixels to the inch."""
+    pixels to the inch. Where it links to (issue #91), if `links` is
+    given: each object's and each string's target, with the box round it
+    on the slide (left, top, right, bottom, inches), for save()."""
     setup = slide_setup(result, template_path, layout_name)
     painter = _Painter(setup, dpi)
+    if links is not None:
+        painter.links = links
     for shape in flatten_shapes(result.shapes):
         if shape.kind in LINE_LIKE:
             painter.line(shape)
@@ -107,13 +136,59 @@ def draw(result: LayoutResult, template_path: str | None = None, layout_name: st
     return painter.finish()
 
 
-def save(image: Image.Image, path: str, fmt: str, dpi: int = DPI) -> None:
+def save(image: Image.Image, path: str, fmt: str, dpi: int = DPI, links: list | None = None) -> None:
     """Write `image` to `path` as a PNG, or as a PDF of the same picture
-    (`fmt`, "png" or "pdf")."""
+    (`fmt`, "png" or "pdf"), which links where `links`, from draw(), say."""
     if fmt == "pdf":
         image.save(path, "PDF", resolution=float(dpi))
+        if links:
+            _link_pdf(path, links, image.height * 72 / dpi)
     else:
         image.save(path, "PNG", dpi=(dpi, dpi))
+
+
+def _link_pdf(path: str, links: list, page_height: float) -> None:
+    """Add a link annotation to the one page of the PDF at `path`,
+    `page_height` points high, for each of `links` (draw()), as
+    PowerPoint's own PDF has them (issue #91, checked): a URL or a file to
+    its URI; a slide-show jump, even to a next slide there isn't, and the
+    first slide, to the page. Another slide has no page to go to."""
+    with open(path, "r+b") as f, PdfParser.PdfParser(f=f, mode="r+b") as pdf:
+        page_ref = pdf.pages[0]
+        page = {key.name_as_str(): value for key, value in pdf.read_indirect(page_ref).items()}
+        pdf.start_writing()
+        annots = []
+        for (left, top, right, bottom), target in links:
+            if target in SHOW_JUMPS or slide_number(target) is not None:
+                if target not in SHOW_JUMPS and slide_number(target) != 1:
+                    continue
+                action = {"Dest": [page_ref, PdfParser.PdfName("Fit")]}
+            else:
+                action = {"A": PdfParser.PdfDict(S=PdfParser.PdfName("URI"), URI=_pdf_uri(target))}
+            annots.append(pdf.write_obj(
+                None, Type=PdfParser.PdfName("Annot"), Subtype=PdfParser.PdfName("Link"),
+                Rect=[left * 72, page_height - bottom * 72, right * 72, page_height - top * 72],
+                Border=[0, 0, 0], **action))
+        if annots:
+            pdf.write_obj(page_ref, **page, Annots=annots)
+            pdf.write_xref_and_trailer()
+
+
+# A URL's scheme: two letters or more, since one is a Windows drive's.
+_SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]+:")
+
+
+def _pdf_uri(target: str) -> bytes:
+    """`target` as a PDF's URI action has it, in ASCII (ISO 32000-1,
+    12.6.4.7). A URL keeps its own escapes, query and fragment, what isn't
+    ASCII escaped. A file's path becomes a URI reference: `\\` a `/`, a
+    drive's or a share's path a file: URL, and all a path can't hold
+    escaped, `%`, `#` and `?` too, which are part of a file's name."""
+    if _SCHEME.match(target):
+        return urllib.parse.quote(target, safe="!#$%&'()*+,-./:;=?@[]_~").encode("ascii")
+    path = target.replace("\\", "/")
+    prefix = "file:///" if re.match(r"[A-Za-z]:/", path) else "file:" if path.startswith("//") else ""
+    return (prefix + urllib.parse.quote(path, safe="/:")).encode("ascii")
 
 
 Point = tuple[float, float]
@@ -131,6 +206,18 @@ class _Painter:
         self.scale = dpi * self.ss  # canvas pixels to the inch
         self.canvas = Image.new("RGB", (self.size[0] * self.ss, self.size[1] * self.ss), "white")
         self._ratios: dict[tuple[str, int], float] = {}
+        self.links: list = []
+        """Where each object and string links to, and the box round it
+        (draw())."""
+
+    def _link(self, corners: list[Point], target: str | None) -> None:
+        """Note that what `corners` (slide inches) are round links to
+        `target`, if it links anywhere. Where an object links somewhere,
+        its strings' links aren't noted: PowerPoint's PDF has the object's
+        alone (checked)."""
+        if target is not None:
+            xs, ys = [x for x, _ in corners], [y for _, y in corners]
+            self.links.append(((min(xs), min(ys), max(xs), max(ys)), target))
 
     def finish(self) -> Image.Image:
         return self.canvas.reduce(self.ss) if self.ss > 1 else self.canvas
@@ -215,6 +302,21 @@ class _Painter:
         at = ((left + cx) * self.scale - size[0] / 2, (top + cy) * self.scale - size[1] / 2)
         self.canvas.paste(tile, (round(at[0]), round(at[1])), tile)
 
+        def on_slide(p: Point) -> Point:
+            # Where a point of the tile ends up, turned with it.
+            turn = math.radians(shape.rotate)
+            dx, dy = p[0] - cx, p[1] - cy
+            return (left + cx + dx * math.cos(turn) - dy * math.sin(turn),
+                    top + cy + dx * math.sin(turn) + dy * math.cos(turn))
+
+        self._link([on_slide(p) for p in ((0, 0), (w, 0), (0, h), (w, h))], shape.link)
+        for line in lines if shape.link is None else []:
+            corners = line.box()
+            if shape.flip_v:
+                fx, fy = lines[0].frame_center
+                corners = [(2 * fx - x, 2 * fy - y) for x, y in corners]
+            self._link([on_slide(p) for p in corners], line.link)
+
     def _frame_text(self, shape: Shape, preset: str, w: float, h: float, adjust: dict) -> list[_TextLine]:
         """Where `shape`'s strings go, as pptx_writer._apply_text() sets
         them: in its preset's text rectangle, less `margin` and `vmargin`
@@ -248,7 +350,7 @@ class _Painter:
         for i, (text, flags) in enumerate(shape.texts):
             size_in = self.metrics.size_pt(flags, shape.text_sizes) / 72
             size_px = max(1, round(size_in * self.scale))
-            color = self.rgb(string_color(shape, i) or Color(rgb=0))
+            color = self.rgb(string_color(shape, i, _SLIDES) or Color(rgb=0))
             runs = self.metrics.run_fonts(text, flags, shape.text_sizes, shape.typeface, size_px, shape.lang)
             pieces = _wrap(runs, (fb - ft) * self.scale, _column_advance) if wrap and fb > ft else [runs]
             for column_runs in map(_merged, pieces):
@@ -261,7 +363,7 @@ class _Painter:
                     top = (ft + fb - length) / 2
                 ratio = self._baseline(text, flags, shape, size_px)
                 columns.append(_TextColumn(top, length, _LINE_PITCH * size_in, ratio * size_in, column_runs, color,
-                                           center))
+                                           center, string_link(shape, i, _SLIDES)))
         x = center[0] + sum(column.pitch for column in columns) / 2
         for column in columns:
             x -= column.pitch
@@ -282,7 +384,7 @@ class _Painter:
         for i, (text, flags) in enumerate(shape.texts):
             size_in = self.metrics.size_pt(flags, shape.text_sizes) / 72
             size_px = max(1, round(size_in * self.scale))
-            color = self.rgb(string_color(shape, i) or Color(rgb=0))
+            color = self.rgb(string_color(shape, i, _SLIDES) or Color(rgb=0))
             runs = self.metrics.run_fonts(text, flags, shape.text_sizes, shape.typeface, size_px, shape.lang)
             for k, line_runs in enumerate(_wrap(runs, (fr - fl) * self.scale) if wrap and fr > fl else [runs]):
                 line_runs = _merged(line_runs)
@@ -296,7 +398,7 @@ class _Painter:
                 ratio = self._baseline(text, flags, shape, size_px)
                 before = split if i == first_below and k == 0 else 0.0
                 lines.append(_TextLine(x, width, before, _LINE_PITCH * size_in, ratio * size_in, line_runs, color,
-                                       center))
+                                       center, string_link(shape, i, _SLIDES)))
         total = sum(line.before + line.pitch for line in lines)
         y = ft if anchor_top else ft + ((fb - ft) - total) / 2
         for line in lines:
@@ -337,10 +439,17 @@ class _Painter:
         # an aligned line's turned about the box's center.
         draw = ImageDraw.Draw(self.canvas)
         angle = label_angle(shape)
+        if shape.path is not None:
+            reach = max(shape.sw / 2, _LINE_LINK_REACH)
+            points = [self.tf.point(p) for p in line_points(shape)]
+            self._link([(x + dx, y + dy) for x, y in points for dx in (-reach, reach) for dy in (-reach, reach)],
+                       shape.link)
         for i, ((x0, y0, x1, y1), text, flags) in enumerate(_line_label_rects(shape)):
             label = Shape(kind="text", name=None, cx=0.0, cy=0.0, w=0.0, h=0.0, texts=[(text, flags)],
-                          text_colors=[string_color(shape, i)], text_sizes=shape.text_sizes, typeface=shape.typeface,
-                          lang=shape.lang)
+                          text_colors=[string_color(shape, i, _SLIDES)], text_links=[string_link(shape, i, _SLIDES)],
+                          text_sizes=shape.text_sizes, typeface=shape.typeface, lang=shape.lang)
+            corners = [self.tf.point(p) for p in _label_corners(shape, (x0, y0, x1, y1))]
+            self._link(corners, shape.link or string_link(shape, i))
             w, h = x1 - x0, y1 - y0
             if not angle:
                 left, top = self.tf.point((x0, y1))
@@ -425,6 +534,7 @@ class _Painter:
         picture = picture.convert("RGBA").resize(size, Image.Resampling.LANCZOS)
         at = (round(left * self.scale), round(top * self.scale))
         self.canvas.paste(picture, at, picture)
+        self._link([(left, top), (left + w, top + h)], shape.link)
         if shape.texts:
             # As pptx_writer._add_image_shape() sets it: a text box over the
             # picture, middle-anchored, no insets.
@@ -432,23 +542,31 @@ class _Painter:
             draw = ImageDraw.Draw(self.canvas)
             for line in lines:
                 line.draw(draw, self._px)
+                if shape.link is None:
+                    self._link(line.box(), line.link)
 
 
 class _TextLine:
     """A line of text, in inches: its left edge and width, the space
     before it (a paragraph's), its height (_LINE_PITCH times its size)
     and its baseline below its top (fonts.baseline_ratio()), its runs
-    (FontRun) and color; and the middle of the frame it's set in. `top`
-    is set once all of a frame's lines are known."""
+    (FontRun) and color; the middle of the frame it's set in; and where
+    it links to, if anywhere (issue #91), which underlines it. `top` is
+    set once all of a frame's lines are known."""
 
     def __init__(self, x: float, width: float, before: float, pitch: float, baseline: float, runs,
-                 color: tuple[int, int, int], frame_center: Point):
+                 color: tuple[int, int, int], frame_center: Point, link: str | None = None):
         self.x, self.width, self.before, self.pitch, self.baseline = x, width, before, pitch, baseline
-        self.runs, self.color, self.frame_center = runs, color, frame_center
+        self.runs, self.color, self.frame_center, self.link = runs, color, frame_center, link
         self.top = 0.0
 
     def corners(self) -> list[Point]:
         return [(self.x, self.top), (self.x + self.width, self.top + self.pitch)]
+
+    def box(self) -> list[Point]:
+        """Its four corners, as a link's target."""
+        x0, y0, x1, y1 = self.x, self.top, self.x + self.width, self.top + self.pitch
+        return [(x0, y0), (x1, y0), (x0, y1), (x1, y1)]
 
     def draw(self, draw: ImageDraw.ImageDraw, px) -> None:
         x, y = px((self.x, self.top + self.baseline))
@@ -458,6 +576,12 @@ class _TextLine:
             grow = round(run.font.size * _EMBOLDEN / 2) if run.embolden else 0
             _draw_run(draw, (x, y), run, self.color, grow)
             x += run.length()
+        if self.link is not None and self.width > 0:
+            size = self.pitch / _LINE_PITCH
+            top = self.top + self.baseline + _UNDERLINE_BELOW * size
+            x0, y0 = px((self.x, top))
+            x1, y1 = px((self.x + self.width, top + _UNDERLINE_THICKNESS * size))
+            draw.rectangle((x0, y0, x1, max(y0, y1 - 1)), fill=self.color)
 
 
 class _TextColumn:
@@ -468,12 +592,17 @@ class _TextColumn:
     of the frame it's set in."""
 
     def __init__(self, top: float, length: float, pitch: float, baseline: float, runs: list[FontRun],
-                 color: tuple[int, int, int], frame_center: Point):
+                 color: tuple[int, int, int], frame_center: Point, link: str | None = None):
         self.x, self.top, self.length, self.pitch, self.baseline = 0.0, top, length, pitch, baseline
-        self.runs, self.color, self.frame_center = runs, color, frame_center
+        self.runs, self.color, self.frame_center, self.link = runs, color, frame_center, link
 
     def corners(self) -> list[Point]:
         return [(self.x, self.top), (self.x + self.pitch, self.top + self.length)]
+
+    def box(self) -> list[Point]:
+        """Its four corners, as a link's target."""
+        x0, y0, x1, y1 = self.x, self.top, self.x + self.pitch, self.top + self.length
+        return [(x0, y0), (x1, y0), (x0, y1), (x1, y1)]
 
     def draw(self, draw: ImageDraw.ImageDraw, px) -> None:
         image = draw._image
@@ -498,6 +627,13 @@ class _TextColumn:
                 turned = tile.rotate(-90, expand=True)
                 image.paste(turned, (round(left), round(y)), turned)
             y += run.column_length()
+        if self.link is not None and self.length > 0:
+            # A hyperlink's underline, on the column's right (checked).
+            size = self.pitch / _LINE_PITCH
+            right = self.x + self.pitch - _UNDERLINE_INSET * size
+            x1, y0 = px((right, self.top))
+            x0, y1 = px((right - _UNDERLINE_THICKNESS * size, self.top + self.length))
+            draw.rectangle((x0, y0, max(x0, x1 - 1), y1), fill=self.color)
 
 
 def _line_ratio(ratios: list[float]) -> float:

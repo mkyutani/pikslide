@@ -37,6 +37,13 @@ from .pik.tokens import CLASS_NAMES, KEYWORDS
 # Keyword entries
 # ---------------------------------------------------------------------------
 
+# What `link` and `href` link to (issue #91).
+_LINK_TARGETS = (
+    "TARGET is a URL (https://..., mailto:...), a file by its path from the deck, a slide-show jump "
+    "(#next, #previous, #first, #last), or a slide of the deck by its number (#3): the deck pikslide "
+    "writes has one slide, so a link to another is left out of it, a warning."
+)
+
 
 @dataclass(frozen=True)
 class Entry:
@@ -241,6 +248,12 @@ ENTRIES: tuple[Entry, ...] = (
           example='box "alert" color accent2 "details"',
           sections=(("COLORS", "{colors}"),), see=("colors", "theme", "stroke", "fill"), group="flag",
           defaults=("color",)),
+    Entry(("href",), "makes a string a hyperlink", synopsis=('"string" href "TARGET"',),
+          body="A string attribute: the string right before it links to TARGET, drawn as PowerPoint "
+               "draws a hyperlink, underlined, in the theme's hyperlink color (hlink), or in its own "
+               "`color` if it has one. " + _LINK_TARGETS + " For the whole object, `link`.",
+          example='box "Order API" "see the spec" href "https://example.com/spec" small',
+          group="flag", see=("link", "color")),
     Entry(("theme",), "a theme color by slot name", synopsis=('theme "SLOT"',),
           body="A color from the deck's theme, kept linked to it: the diagram recolors "
                "with the template. SLOT is an OOXML scheme color (accent1-6, tx1, tx2, "
@@ -361,6 +374,13 @@ ENTRIES: tuple[Entry, ...] = (
           synopsis=("behind OBJECT",), example="box fill bg2 behind Web", group="attribute"),
     Entry(("alt",), "an image's accessibility description", synopsis=('alt "TEXT"',),
           group="attribute", see=("image",)),
+    Entry(("link",), "makes the object a link, clicked in a slide show", synopsis=('link "TARGET"',),
+          body="An object attribute: the object links to TARGET in a slide show, and looks no different. On "
+               "a line, its labels link too; on a block, each object in it without a link of its own. An "
+               "error on a move, and on a text with no strings, which draw nothing. " + _LINK_TARGETS
+               + " For one string, `href`.",
+          example='Docs: box "Docs" link "https://example.com/docs"\nbox "Next" link "#next"',
+          group="attribute", see=("href",)),
     Entry(("adjust", "tip"), "set a preset shape's handles, or point a callout",
           synopsis=("adjust NAME L[%]", "adjust adjN V", "tip at POSITION"),
           body="shaft.width, head.length (block arrows, homePlate, chevron): a length or a % of "
@@ -1187,6 +1207,13 @@ _LLM_BODIES = {
     "fill": "Fills interior; a line only with close, else error. As a variable: default.",
     "color": "String attribute: colors only the string before it. As a variable: default text color. "
              "Line/outline color: stroke.",
+    "href": "String attribute: the string before it links to TARGET; underlined, in the theme's hyperlink color "
+            "(hlink), or its own color if given. TARGET: URL (https://, mailto:), file path from the deck, #next "
+            "#previous #first #last (slide show), #3 (slide 3; the deck pikslide writes has one slide: else left "
+            "out, a warning). Whole object: link.",
+    "link": "Object attribute: the object links to TARGET in a slide show, looks no different. Line: its labels "
+            "too; block: each object in it without its own. Error on move, string-less text. TARGET as href. One "
+            "string: href.",
     "theme": "Deck's theme color, kept linked: recolors with the template. SLOT = OOXML scheme color (accent1-6, "
              "tx1, tx2, bg1, bg2, hlink, folHlink, ...); usual ones are also variables (accent1, text1, ...).",
     "lighter": "Tint (lighter) / shade (darker), as PowerPoint's theme color variants.",
@@ -1391,6 +1418,8 @@ _LAYOUT_ERROR_TOPICS = (
     ("nth/last reference", ("last",)),
     ("'this'", ("this",)),
     ("'alt'", ("alt",)),
+    ("'link'", ("link",)),
+    ("'href'", ("href",)),
     ("color", ("colors",)),
 )
 

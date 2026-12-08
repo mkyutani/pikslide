@@ -117,6 +117,8 @@ class TokType(Enum):
     IMAGE = auto()
     INCLUDE = auto()
     ALT = auto()
+    LINK = auto()
+    HREF = auto()
     ADJUST = auto()
     TIP = auto()
     ROTATE = auto()
@@ -232,6 +234,8 @@ KEYWORDS: dict[str, tuple[TokType, object, str | None]] = {
     "image": (TokType.IMAGE, None, None),
     "include": (TokType.INCLUDE, None, None),
     "alt": (TokType.ALT, None, None),
+    "link": (TokType.LINK, None, None),
+    "href": (TokType.HREF, None, None),
     "adjust": (TokType.ADJUST, None, None),
     "tip": (TokType.TIP, None, None),
     "rotate": (TokType.ROTATE, None, None),

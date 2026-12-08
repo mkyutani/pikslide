@@ -43,6 +43,7 @@ from .pik import ast
 from .pik.layout import (
     _FRAMED_TEXT_KINDS,
     LINE_LIKE,
+    SHOW_JUMPS,
     Color,
     LayoutError,
     LayoutResult,
@@ -64,11 +65,14 @@ from .pik.layout import (
     preset_of,
     rasterize_svg,
     resolve_layout,
+    slide_number,
     slot_step,
     spline_curves,
     string_color,
+    string_link,
     turn,
     turn_about,
+    written_links,
 )
 from .pik.overlap import TOLERANCE, find_overlaps
 from .pik.preset_text_rects import ADJUST_VALUES
@@ -853,13 +857,90 @@ def _apply_text(pptx_shape, shape: Shape) -> None:
             para.space_before = Inches(shape.text_split)
         para.alignment = _alignment(flags)
         para.line_spacing = 1.0  # see _LINE_PITCH
-        run = para.add_run()
-        run.text = text
-        _apply_run_font(run, flags, shape.typeface, shape.lang)
-        run.font.bold = "bold" in flags
-        run.font.italic = "italic" in flags
-        run.font.size = _font_size(flags, shape.text_sizes)
-        _apply_color(run.font.color, string_color(shape, i) or Color(rgb=0))
+        _add_string_run(para, shape, i, text, flags)
+
+
+def _add_string_run(para, shape: Shape, i: int, text: str, flags: list[str]) -> None:
+    """`shape.texts[i]`, `text` with `flags`, as the run of `para`: in its
+    font, at its size, in its color, and a hyperlink if it has an `href`
+    (issue #91)."""
+    run = para.add_run()
+    run.text = text
+    _apply_run_font(run, flags, shape.typeface, shape.lang)
+    run.font.bold = "bold" in flags
+    run.font.italic = "italic" in flags
+    run.font.size = _font_size(flags, shape.text_sizes)
+    slides = _slide_count(run.part)
+    _apply_color(run.font.color, string_color(shape, i, slides) or Color(rgb=0))
+    target = string_link(shape, i, slides)
+    if target is not None:
+        hlink = _set_link(run.font._rPr, target, run.part)
+        if hlink is not None and shape.text_colors[i] is not None:
+            # PowerPoint draws a hyperlink in the theme's hyperlink color,
+            # whatever the run's own, unless this extension says to keep
+            # the run's (checked); a PowerPoint before 2019, in the theme's
+            # still.
+            hlink.append(parse_xml(_KEEP_RUN_COLOR))
+
+
+#: PowerPoint's hyperlink-color extension (Office 2019 and later, not
+#: ECMA-376's) on an `a:hlinkClick`: `val="tx"` draws the hyperlink in its
+#: run's own color, still underlined, not the theme's hyperlink color
+#: (checked: without it, a run's own fill is ignored).
+_KEEP_RUN_COLOR = (
+    f"<a:extLst {nsdecls('a')}>"
+    '<a:ext uri="{A12FA001-AC4F-418D-AE19-62706E023703}">'
+    '<ahyp:hlinkClr xmlns:ahyp="http://schemas.microsoft.com/office/drawing/2018/hyperlinkcolor" val="tx"/>'
+    "</a:ext>"
+    "</a:extLst>"
+)
+
+
+def _set_link(owner, target: str, part):
+    """Make `owner`, a shape's `p:cNvPr` or a run's `a:rPr`, link to
+    `target` (issue #91), with the relationship it needs from `part`, the
+    slide's: a slide-show jump, a slide of the deck by its number, or else
+    a URL or a file's path, as written (checked: PowerPoint reads a
+    target with spaces or Japanese in it as it is). A slide the deck
+    doesn't have links nowhere: the command's deck has one slide only,
+    which build() warns of, and render_into() checks the deck first.
+    Returns the `a:hlinkClick`, or None."""
+    number = slide_number(target)
+    if number is not None:
+        slides = part.package.presentation_part.presentation.slides
+        if number > len(slides):
+            return None
+    hlink = owner.get_or_add_hlinkClick()
+    if target in SHOW_JUMPS:
+        hlink.rId = ""
+        hlink.action = f"ppaction://hlinkshowjump?jump={SHOW_JUMPS[target]}"
+    elif number is not None:
+        hlink.rId = part.relate_to(slides[number - 1].part, RT.SLIDE)
+        hlink.action = "ppaction://hlinksldjump"
+    else:
+        hlink.rId = part.relate_to(target, RT.HYPERLINK, is_external=True)
+    return hlink
+
+
+def _slide_count(part) -> int:
+    """How many slides the deck of `part`, a slide's, has."""
+    return len(part.package.presentation_part.presentation.slides)
+
+
+def _link_shape(pptx_shape, shape: Shape) -> None:
+    """Make `pptx_shape`, drawn for `shape` (the shape itself, or a text box
+    of its labels), a click target to its `link`, if it has one."""
+    if shape.link is not None:
+        _set_link(pptx_shape._element._nvXxPr.cNvPr, shape.link, pptx_shape.part)
+
+
+def missing_slides(slide, shapes: list[Shape]) -> list[tuple[Shape, int]]:
+    """Each link in `shapes` (LayoutResult.shapes) to a slide by its number
+    that the deck `slide` is in doesn't have: the object it is written on
+    (written_links()), and the number."""
+    count = _slide_count(slide.part)
+    return [(owner, number) for owner, target, _objects in written_links(shapes)
+            if (number := slide_number(target)) is not None and number > count]
 
 
 #: The OOXML SVG-picture extension (Microsoft's own, not ECMA-376): a
@@ -942,13 +1023,8 @@ def _add_image_shape(container, shape: Shape, tf: _Transform, name: str):
         para = text_frame.paragraphs[0] if i == 0 else text_frame.add_paragraph()
         para.alignment = PP_ALIGN.CENTER
         para.line_spacing = 1.0  # see _LINE_PITCH
-        run = para.add_run()
-        run.text = text
-        _apply_run_font(run, flags, shape.typeface, shape.lang)
-        run.font.bold = "bold" in flags
-        run.font.italic = "italic" in flags
-        run.font.size = _font_size(flags, shape.text_sizes)
-        _apply_color(run.font.color, string_color(shape, i) or Color(rgb=0))
+        _add_string_run(para, shape, i, text, flags)
+    _link_shape(textbox, shape)
     return picture
 
 
@@ -1361,13 +1437,8 @@ def _add_line_text(container, shape: Shape, tf: _Transform, name: str) -> None:
         para = text_frame.paragraphs[0]
         para.alignment = _alignment(flags)
         para.line_spacing = 1.0  # see _LINE_PITCH
-        run = para.add_run()
-        run.text = text
-        _apply_run_font(run, flags, shape.typeface, shape.lang)
-        run.font.bold = "bold" in flags
-        run.font.italic = "italic" in flags
-        run.font.size = _font_size(flags, shape.text_sizes)
-        _apply_color(run.font.color, string_color(shape, i - 1) or Color(rgb=0))
+        _add_string_run(para, shape, i - 1, text, flags)
+        _link_shape(textbox, shape)
         angle = label_angle(shape)
         if angle:
             textbox.rotation = -angle  # clockwise, about the box's center
@@ -1406,11 +1477,17 @@ def _geometry(shape: Shape) -> dict:
     up), and a callout's tip, which is often outside them (issue #30), and
     its leader line, whose bends can be too, and a preset shape's rotate,
     flipH and flipV (issue #26); or for a line the points it passes
-    through, and its labels' boxes, which can stick out past it."""
+    through, and its labels' boxes, which can stick out past it. Where it
+    links to, and where each of its strings does, if anywhere (issue
+    #91)."""
     kind = f"shape {shape.preset}" if shape.kind == "shape" else shape.kind
     obj: dict = {"name": shape.name, "kind": kind}
     if shape.texts:
         obj["text"] = [text for text, _flags in shape.texts]
+        if any(target is not None for target in shape.text_links):
+            obj["href"] = [string_link(shape, i) for i in range(len(shape.texts))]
+    if shape.link is not None:
+        obj["link"] = shape.link
     if shape.path is not None:
         obj["points"] = [[round(x, 2), round(y, 2)] for x, y in shape.path]
         angle = label_angle(shape)
@@ -1959,12 +2036,14 @@ def _draw_shapes(
             _draw_shapes(container, shape.sublist, tf, drawn, names)
         elif not is_drawn(shape):
             continue
-        elif shape.kind in ("line", "arrow", "spline", "arc"):
-            drawn[id(shape)] = _add_line_shape(container, shape, tf, names[id(shape)])
-        elif shape.kind == "image":
-            drawn[id(shape)] = _add_image_shape(container, shape, tf, names[id(shape)])
         else:
-            drawn[id(shape)] = _add_block_shape(container, shape, tf, names[id(shape)])
+            if shape.kind in ("line", "arrow", "spline", "arc"):
+                drawn[id(shape)] = _add_line_shape(container, shape, tf, names[id(shape)])
+            elif shape.kind == "image":
+                drawn[id(shape)] = _add_image_shape(container, shape, tf, names[id(shape)])
+            else:
+                drawn[id(shape)] = _add_block_shape(container, shape, tf, names[id(shape)])
+            _link_shape(drawn[id(shape)], shape)
 
 
 def _connect_ends(shapes: list[Shape], drawn: dict[int, object]) -> None:

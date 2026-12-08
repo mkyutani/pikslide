@@ -18,10 +18,11 @@ from pptx.util import Emu
 
 from .help import layout_error_topics, syntax_error_topics
 from .pik import PikSyntaxError, ast, dump, format_syntax_error, parse
-from .pik.layout import LayoutError, LayoutResult, LayoutWarning, flatten_shapes
+from .pik.layout import LayoutError, LayoutResult, LayoutWarning, flatten_shapes, slide_number, written_links
 from .pik.tokens import column_at
 from .pptx_writer import (
-    draw_at, find_settings_file, object_list, resolve_for_pptx, slide_frame, write_pptx, write_pptx_from_template,
+    draw_at, find_settings_file, missing_slides, object_list, resolve_for_pptx, slide_frame, write_pptx,
+    write_pptx_from_template,
 )
 from .render import DRAWN_BY, FORMATS, RenderError, render_deck
 
@@ -98,10 +99,18 @@ def render_into(slide, result: Layout, origin: tuple[int, int], name_suffix: str
     `-<name_suffix>` after it if one is given; a name that a shape on
     the slide already has moves on to `-2`, `-3`, ... (docs/spec.md
     SS3.1). Returns each object's name in objects(), mapped to the name
-    its shape got."""
+    its shape got.
+
+    A link to a slide by its number (`#3`, issue #91) is to that slide of
+    the deck `slide` is in: a slide the deck doesn't have yet is a
+    LayoutError, raised before anything is drawn."""
     left, top = origin
     if not (isinstance(left, int) and isinstance(top, int)):
         raise TypeError(f"origin is in EMU, as python-pptx's Inches() gives it, not {origin!r}")
+    missing = missing_slides(slide, result._result.shapes)
+    if missing:
+        owner, number = missing[0]
+        raise LayoutError(f"{owner.name} links to slide {number}, which the deck doesn't have", owner.where)
     return draw_at(slide, result._result, (Emu(left).inches, Emu(top).inches), name_suffix)
 
 
@@ -196,9 +205,12 @@ def build(
 
     # --strict (docs/spec.md SS5): a stand-in for what the deck will really
     # have is an error; a problem with the diagram itself stays a warning.
-    if strict and result.stand_ins:
-        raise BuildError("; ".join(result.stand_ins))
-    built = Built(warnings=[LayoutWarning(s) for s in result.stand_ins] + result.warnings)
+    # The deck is a stand-in for one with more slides where the diagram
+    # links to one of them (issue #91).
+    stand_ins = [LayoutWarning(s) for s in result.stand_ins] + _lone_slide_links(result)
+    if strict and stand_ins:
+        raise BuildError("; ".join(w.message for w in stand_ins))
+    built = Built(warnings=stand_ins + result.warnings)
     slide_layout = "" if template is None else layout_name if layout_name is not None else result.layout_name
 
     if check:
@@ -232,7 +244,8 @@ def build(
     def draw_direct(path: str, fmt: str) -> None:
         from . import draw
 
-        draw.save(draw.draw(result, template, slide_layout), path, fmt)
+        links: list = []
+        draw.save(draw.draw(result, template, slide_layout, links=links), path, fmt, links=links)
 
     for fmt, path in zip(FORMATS, (png, pdf)):
         if path is None:
@@ -244,6 +257,18 @@ def build(
         built.notes += notes
         built.written.append((path, DRAWN_BY[drawn_by]))
     return built
+
+
+def _lone_slide_links(result: LayoutResult) -> list[LayoutWarning]:
+    """A warning for each link, as written (written_links()), to a slide
+    by its number other than the first (issue #91): the deck the command
+    writes has that one only, so the link is left out of it."""
+    return [LayoutWarning(
+        f"{owner.name} links to slide {number}, and the deck pikslide writes has one slide: the link "
+        f"is left out of it (a deck with that slide, drawn into with render_into(), has it)",
+        tuple(o.name or "" for o in objects))
+        for owner, target, objects in written_links(result.shapes)
+        if (number := slide_number(target)) is not None and number > 1]
 
 
 def _try_read(path: str) -> str | None:

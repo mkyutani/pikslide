@@ -227,14 +227,15 @@ string-attr     ::= "center" | "above" | "below"
                    | "italic" | "bold"
                    | "big" | "small" | "major" | "medium" | "large"
                    | "color" color-value
+                   | "href" STRING                   (* a hyperlink's target *)
 ```
 
 An object's strings can come right after its class, before a leading
 `relexpr`, and anywhere among its attributes after it (`attribute ::=
 text`, below): `arrow "yes" 0.4 ljust` and `arrow 0.4 "yes" ljust` are
-the same arrow. Only `alt` and `theme` take a `STRING`, one each, and no
-`expr` or `position` holds one, so any other `STRING` among the
-attributes is a line of text. A `string-attr` belongs to the `STRING`
+the same arrow. Only `alt`, `link`, `href` and `theme` take a `STRING`,
+one each, and no `expr` or `position` holds one, so any other `STRING`
+among the attributes is a line of text. A `string-attr` belongs to the `STRING`
 right before it, and to no other: none of them is an object attribute,
 so `ljust` is the object's and `above` its string's wherever they're
 written.
@@ -271,6 +272,7 @@ attribute       ::= numprop relexpr
                    | "fit"
                    | "behind" object
                    | "alt" STRING                    (* image only *)
+                   | "link" STRING                   (* a click target's target *)
                    | "adjust" handle-name relexpr    (* preset shapes only *)
                    | "tip" "at" position             (* callouts only *)
                    | "rotate" expr                   (* preset shapes only *)
@@ -434,6 +436,8 @@ names. Written as one, a reserved word is an error that says so:
 | `shape`, `image` | object classes |
 | `include` | the include statement |
 | `alt` | an attribute of `image` |
+| `link` | an object attribute: where the object links to |
+| `href` | a string attribute: where the string links to |
 | `adjust`, `tip`, `rotate`, `flipH`, `flipV` | attributes of `shape` |
 | `attach`, `path` | attributes of `line` and `arrow` |
 | `major`, `medium`, `large` | string attributes |
@@ -456,11 +460,14 @@ Semantic constraints the grammar cannot express (each is an error):
   handle, and `%` on a value given by the preset's own name; `tip` on a
   preset that isn't a callout with a tip or a leader line
   ([spec.md](spec.md) §3.4);
-- a second `at` on one object;
+- a second `at` or `link` on one object;
+- `link` on a `move` or on a `text` with no strings, and a `link` or an
+  `href` whose target is empty, or starts with `#` but is no slide
+  ([spec.md](spec.md) §3.9);
 - both `ljust` and `rjust` on one object;
 - `aligned` on anything but a `line`, an `arrow` or a `move` of one
   segment;
-- a second `color` on one string;
+- a second `color` or `href` on one string;
 - `radius` or `diameter` on an `oval`, whose radius is half its shorter
   side;
 - `stroke` on an object that draws no line (`text`, `image`, `move`, a

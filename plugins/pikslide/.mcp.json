@@ -2,7 +2,7 @@
   "mcpServers": {
     "pikslide": {
       "command": "uvx",
-      "args": ["pikslide-mcp@0.10.0", "--root", "${CLAUDE_PROJECT_DIR}"]
+      "args": ["pikslide-mcp@0.11.0", "--root", "${CLAUDE_PROJECT_DIR}"]
     }
   }
 }

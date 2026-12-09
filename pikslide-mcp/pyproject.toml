@@ -32,7 +32,7 @@ Changelog = "https://github.com/mkyutani/pikslide/releases"
 pikslide-mcp = "pikslide_mcp:main"
 
 [build-system]
-requires = ["uv_build>=0.12.5,<0.13.0"]
+requires = ["uv_build>=0.12.5,<0.14.0"]
 build-backend = "uv_build"
 
 [dependency-groups]

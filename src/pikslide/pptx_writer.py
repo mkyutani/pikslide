@@ -12,6 +12,7 @@ comments below.
 
 from __future__ import annotations
 
+import copy
 import functools
 import io
 import math
@@ -881,6 +882,21 @@ def _add_string_run(para, shape: Shape, i: int, text: str, flags: list[str]) -> 
             # the run's (checked); a PowerPoint before 2019, in the theme's
             # still.
             hlink.append(parse_xml(_KEEP_RUN_COLOR))
+    _end_paragraph(para, run)
+
+
+def _end_paragraph(para, run) -> None:
+    """Give `para` its end mark (`a:endParaRPr`) in the font of `run`, its
+    last, as PowerPoint writes one on each paragraph, but linking nowhere:
+    without it, a PDF that PowerPoint saves leaves out the hyperlinks of
+    the paragraph's runs (checked)."""
+    rPr = run.font._rPr
+    end = para._p.get_or_add_endParaRPr()
+    for name, value in rPr.attrib.items():
+        end.set(name, value)
+    for child in rPr:
+        if child.tag != qn("a:hlinkClick"):
+            end.append(copy.deepcopy(child))
 
 
 #: PowerPoint's hyperlink-color extension (Office 2019 and later, not

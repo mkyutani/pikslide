@@ -859,7 +859,11 @@ box "Next" link "#next"                                 # a slide show goes on t
   string with a `color` of its own keeps that color, still underlined:
   written with PowerPoint's hyperlink-color extension (`ahyp:hlinkClr
   val="tx"`), which PowerPoint 2019 and later read; an earlier one shows
-  the theme's color. A second `href` on one string is an error.
+  the theme's color. Each string's paragraph ends in an end mark
+  (`a:endParaRPr`) in its run's font, linking nowhere, as PowerPoint
+  writes one: a PDF that PowerPoint saves leaves out the hyperlinks of a
+  paragraph without one (checked). A second `href` on one string is an
+  error.
 - **Targets**, for both:
 
   | TARGET | Links to |

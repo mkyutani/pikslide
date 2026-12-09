@@ -178,6 +178,24 @@ def test_a_linked_string_of_its_own_color_keeps_it(tmp_path: pathlib.Path):
     assert ext[0].get("val") == "tx"
 
 
+def test_each_paragraph_ends_in_its_runs_font_linking_nowhere(tmp_path: pathlib.Path):
+    # PowerPoint writes an end mark on each paragraph, and a PDF it saves
+    # leaves out the hyperlinks of a paragraph without one (checked).
+    Image.new("RGB", (20, 10), "red").save(tmp_path / "logo.png")
+    slide = _deck('box "Spec" "docs" href "https://example.com/docs" bold\n'
+                  'arrow "calls" above href "https://example.com/calls"\n'
+                  'image "logo.png" "Logo" href "https://example.com/logo"\n', tmp_path)
+    paragraphs = [p for s in slide.shapes if s.has_text_frame for p in s.text_frame.paragraphs]
+    assert len(paragraphs) == 4
+    for p in paragraphs:
+        rPr = p.runs[0].font._rPr
+        end = p._p[-1]
+        assert end.tag == qn("a:endParaRPr")
+        assert end.attrib == rPr.attrib
+        assert [c.tag for c in end] == [c.tag for c in rPr if c.tag != qn("a:hlinkClick")]
+    assert {p.runs[0].font._rPr.find(qn("a:hlinkClick")) is not None for p in paragraphs} == {False, True}
+
+
 def test_a_target_is_written_as_given(tmp_path: pathlib.Path):
     slide = _deck('A: box "a" link "../資料 1.xlsx"\n', tmp_path)
     assert _target(slide.shapes[0], _click(slide.shapes[0])) == "../資料 1.xlsx"

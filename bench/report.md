@@ -45,7 +45,7 @@ time until it had looked at its own rendering and judged it done:
 | renders | **1.2** ± 0.4 | 2.8 ± 0.8 | 2.4 ± 0.5 |
 | **what it wrote**, either model | **1.5–1.9 KB**: 42–54 lines of `.pik` | 7.4–14.6 KB: 213–381 lines of Python | 29.5–37.9 KB: 11–16 XML parts |
 
-![For each model, the cost, output tokens and minutes of a run, by method: each method's mean as a bar, each run as a dot](report.svg)
+![For each model, the mean cost, output tokens and minutes of a run, by method](report.svg)
 
 - **Against having the LLM write the `.pptx` itself**, the first thing
   one would try, pikslide with Opus costs under a fifth as much, writes
@@ -248,30 +248,6 @@ output is 3.4 times pikslide's with Opus, and 1.9 times with Haiku.
   cache reads, the conversation read again each turn, and their ranges
   overlap: pikslide's means are lower, but five runs can't say that
   they are.
-
-### Since pikslide 0.7.0
-
-The previous runs, with Opus 5.5 and pikslide 0.7.0, read a 24.5 KB
-`--help llm`; this one reads 16 KB, laid out for an LLM alone (#101).
-pikslide's runs went from $0.34 to $0.28, from 6,556 output tokens to
-4,879, from 22,875 cache writes to 19,747, and from 1.3 minutes to 0.9.
-Claude Code is a newer one too (2.1.330, now 2.1.346), and the other
-two methods, whose prompts didn't change, moved as well, python-pptx
-from $0.54 to $0.60 and raw XML from $1.66 to $1.53: not every part of
-pikslide's change is the reference's, and these runs can't say how
-much is.
-
-### What the runs did besides
-
-- Opus, in two pikslide runs, passed `--check`'s JSON through Python to
-  pick out what it wanted, and in one took the `.pptx` apart to read the
-  slide's size, where the reference says to check with `--check`, not by
-  unzipping.
-- Haiku, in three of its runs, asked `render-png` for `--help`, which it
-  then took for a deck; `render-png` now answers it. In one pikslide
-  run, Haiku cropped the lines' joins and ends from its PNG and
-  enlarged them with Pillow, to look closer before it said it was done
-  (16 turns, its most).
 
 ### Quality
 

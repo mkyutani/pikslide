@@ -1,9 +1,9 @@
 """Draw a task's runs, bench/results/TASK, as an SVG chart for report.md:
 for each model (a row) and each of cost, output tokens and minutes (a
-column), every method's mean as a bar and each run as a dot on it. Each
-panel has its own scale, so read a panel's bars against each other, not
-against another panel's. Light, or dark where the viewer asks for it.
-Plain Python: no plotting library."""
+column), every method's mean as a bar; report.md's tables give how the
+runs spread. Each panel has its own scale, so read a panel's bars
+against each other, not against another panel's. Light, or dark where
+the viewer asks for it. Plain Python: no plotting library."""
 
 from __future__ import annotations
 
@@ -20,14 +20,10 @@ NAMES = {"pikslide": "pikslide", "python-pptx": "python-pptx", "raw-xml": "raw X
 MODEL_NAMES = {"claude-opus-5-5": "Claude Opus 5.5", "claude-haiku-5-5": "Claude Haiku 5.5"}
 METRICS = (("cost", "cost per run (USD, API rates)"), ("output", "output tokens per run"),
            ("minutes", "minutes per run"))
-# Each method's color, the first three categorical slots, light then
-# dark: checked for color vision deficiency and contrast in both modes.
-COLORS = {"pikslide": ("#257de0", "#338ced"), "python-pptx": ("#f47230", "#e76624"),
-          "raw-xml": ("#00b894", "#00a888")}
 FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif'
 
 WIDTH, MARGIN = 900, 16
-HEADER = 92        # title, subtitle, legend
+HEADER = 62        # title, subtitle
 ROW_HEAD = 30      # a model's name
 PANEL_HEAD = 22    # a metric's name
 PLOT = 170         # the bars' height at most
@@ -41,15 +37,10 @@ def style() -> str:
     light = {"bg": "#ffffff", "ink": "#191919", "ink2": "#666666", "grid": "#e7e7e7", "axis": "#c2c2c2"}
     dark = {"bg": "#191919", "ink": "#efefef", "ink2": "#9c9c9c", "grid": "#303030", "axis": "#474747"}
 
-    def rules(colors: dict, method_colors: dict) -> str:
+    def rules(colors: dict) -> str:
         return (f".bg{{fill:{colors['bg']}}} .ink{{fill:{colors['ink']}}} .ink2{{fill:{colors['ink2']}}} "
-                f".grid{{stroke:{colors['grid']}}} .axis{{stroke:{colors['axis']}}} "
-                f".dot{{fill:{colors['ink']};stroke:{colors['bg']}}} "
-                + " ".join(f".m-{m}{{fill:{c}}}" for m, c in method_colors.items()))
-    return (f"text{{font-family:{FONT}}} "
-            + rules(light, {m: c[0] for m, c in COLORS.items()})
-            + " @media (prefers-color-scheme: dark){"
-            + rules(dark, {m: c[1] for m, c in COLORS.items()}) + "}")
+                f".grid{{stroke:{colors['grid']}}} .axis{{stroke:{colors['axis']}}}")
+    return f"text{{font-family:{FONT}}} {rules(light)} @media (prefers-color-scheme: dark){{{rules(dark)}}}"
 
 
 def nice_step(top: float, ticks: int = 4) -> float:
@@ -87,9 +78,10 @@ def bar_path(x: float, top: float, base: float, w: float) -> str:
 def panel(out: list[str], x0: float, y0: float, w: float, key: str, label: str, by_method: dict) -> None:
     out.append(f'<text x="{x0:.1f}" y="{y0 + 14:.1f}" class="ink2" font-size="12">{escape(label)}</text>')
     top_y, base = y0 + PANEL_HEAD + 18, y0 + PANEL_HEAD + 18 + PLOT
-    values = [r[key] for rs in by_method.values() for r in rs]
-    step = nice_step(max(values) * 1.12)
-    ymax = step * math.ceil(max(values) * 1.12 / step)
+    means = {m: statistics.mean(r[key] for r in rs) for m, rs in by_method.items()}
+    top = max(means.values()) * 1.12
+    step = nice_step(top)
+    ymax = step * math.ceil(top / step)
     scale = lambda v: base - (base - top_y) * v / ymax  # noqa: E731
     left, right = x0 + AXIS, x0 + w - 8
     v = 0.0
@@ -101,19 +93,11 @@ def panel(out: list[str], x0: float, y0: float, w: float, key: str, label: str, 
                    f'style="font-variant-numeric:tabular-nums">{tick_label(key, v, step)}</text>')
         v = round(v + step, 10)
     band = (right - left) / len(by_method)
-    for i, (m, rs) in enumerate(by_method.items()):
+    for i, (m, mean) in enumerate(means.items()):
         cx = left + band * (i + 0.5)
-        mean = statistics.mean(r[key] for r in rs)
-        out.append(f'<path d="{bar_path(cx - BAR / 2, scale(mean), base, BAR)}" class="m-{m}">'
+        out.append(f'<path d="{bar_path(cx - BAR / 2, scale(mean), base, BAR)}" class="ink">'
                    f'<title>{NAMES[m]}: mean {value_label(key, mean)}</title></path>')
-        runs = sorted(rs, key=lambda r: r["round"])
-        for j, r in enumerate(runs):
-            dx = (j - (len(runs) - 1) / 2) * 4
-            out.append(f'<circle cx="{cx + dx:.1f}" cy="{scale(r[key]):.1f}" r="4" class="dot" stroke-width="4" '
-                       f'paint-order="stroke"><title>{NAMES[m]} run {r["round"]}: '
-                       f'{value_label(key, r[key])}</title></circle>')
-        label_y = min(scale(mean), min(scale(r[key]) for r in rs) - 4) - 6
-        out.append(f'<text x="{cx:.1f}" y="{label_y:.1f}" class="ink" font-size="12" text-anchor="middle">'
+        out.append(f'<text x="{cx:.1f}" y="{scale(mean) - 6:.1f}" class="ink" font-size="12" text-anchor="middle">'
                    f'{value_label(key, mean)}</text>')
         out.append(f'<text x="{cx:.1f}" y="{base + 17:.1f}" class="ink2" font-size="11" text-anchor="middle">'
                    f'{NAMES[m]}</text>')
@@ -140,15 +124,8 @@ def chart(runs: list[dict], task: str) -> str:
            f'<rect width="{WIDTH}" height="{height}" class="bg"/>',
            f'<text x="{MARGIN}" y="26" class="ink" font-size="16" font-weight="600">'
            f'{escape(task)}: what one run took, by model and method</text>',
-           f'<text x="{MARGIN}" y="46" class="ink2" font-size="12">Bar: the mean of {runs_said}; dot: each run. '
+           f'<text x="{MARGIN}" y="46" class="ink2" font-size="12">The mean of {runs_said}. '
            "Each panel has its own scale.</text>"]
-    x = MARGIN
-    for m in METHODS:
-        out.append(f'<rect x="{x}" y="62" width="12" height="12" rx="2" class="m-{m}"/>')
-        out.append(f'<text x="{x + 18}" y="72" class="ink" font-size="12">{NAMES[m]}</text>')
-        x += 18 + 7.5 * len(NAMES[m]) + 22
-    out.append(f'<circle cx="{x + 6}" cy="68" r="4" class="dot" stroke-width="4" paint-order="stroke"/>')
-    out.append(f'<text x="{x + 18}" y="72" class="ink" font-size="12">a run</text>')
     for i, (model, by_method) in enumerate(by_model.items()):
         y0 = HEADER + row_h * i
         out.append(f'<text x="{MARGIN}" y="{y0 + 20}" class="ink" font-size="14" font-weight="600">'

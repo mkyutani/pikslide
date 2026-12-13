@@ -1,0 +1,48 @@
+# FizzBuzz as a flowchart: one column down the middle, the three
+# prints out to the right, joined into one line back to i = i + 1.
+
+lineht = 0.3in          # gap between shapes in the column
+dw = 2.2in              # diamonds: one size
+dh = 0.6in
+pw = 2in                # prints (parallelograms): one size
+ph = 0.45in
+ins = pw / 10           # a parallelogram's slanted sides start this far in
+
+down
+Begin: oval "Start" fit
+arrow
+Init: box "i = 1" fit
+arrow
+Check: diamond "i <= 100" wid dw ht dh
+arrow "yes" ljust
+D15: diamond "i % 15 == 0" wid dw ht dh
+arrow "no" ljust
+D3: diamond "i % 3 == 0" wid dw ht dh
+arrow "no" ljust
+D5: diamond "i % 5 == 0" wid dw ht dh
+arrow "no" ljust
+PrintI: shape flowChartInputOutput "print i" wid pw ht ph
+arrow
+Inc: box "i = i + 1" fit
+
+# The three "yes" prints, out to the right of their diamonds.
+PrintFizzBuzz: shape flowChartInputOutput "print \"FizzBuzz\"" wid pw ht ph with .w at D15.e + (0.6in, 0)
+PrintFizz: shape flowChartInputOutput "print \"Fizz\"" wid pw ht ph with .w at D3.e + (0.6in, 0)
+PrintBuzz: shape flowChartInputOutput "print \"Buzz\"" wid pw ht ph with .w at D5.e + (0.6in, 0)
+arrow "yes" above from D15.e to PrintFizzBuzz.w + (ins, 0)
+arrow "yes" above from D3.e to PrintFizz.w + (ins, 0)
+arrow "yes" above from D5.e to PrintBuzz.w + (ins, 0)
+
+# The three prints join one line down the right side, into i = i + 1.
+rightx = PrintFizzBuzz.e.x + 0.4in
+line from PrintFizz.e - (ins, 0) to (rightx, PrintFizz.y)
+line from PrintBuzz.e - (ins, 0) to (rightx, PrintBuzz.y)
+arrow from PrintFizzBuzz.e - (ins, 0) to (rightx, PrintFizzBuzz.y) then to (rightx, Inc.y) then to Inc.e
+
+# End: to the right of i <= 100.
+Finish: oval "End" fit with .w at Check.e + (0.8in, 0)
+arrow "no" above from Check.e to Finish.w
+
+# Loop: from i = i + 1 round the left side, back into i <= 100.
+leftx = Check.w.x - 0.3in
+arrow from Inc.w to (leftx, Inc.y) then to (leftx, Check.y) then to Check.w

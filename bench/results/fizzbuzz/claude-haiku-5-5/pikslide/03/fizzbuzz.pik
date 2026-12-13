@@ -1,0 +1,47 @@
+# FizzBuzz: for i from 1 to 100, print "FizzBuzz" for a multiple of 15,
+# "Fizz" for a multiple of 3, "Buzz" for a multiple of 5, else i.
+
+lineht = 0.3in
+linewid = 0.6in
+
+# The main column, top to bottom.
+down
+Start: oval "Start" wid 1.2in ht 0.45in
+arrow
+I1: box "i = 1" wid 1.4in ht 0.45in
+arrow
+Chk: diamond "i <= 100" wid 2.2in ht 0.7in
+arrow "yes" ljust
+D15: diamond "i % 15 == 0" same
+arrow "no" ljust
+D3: diamond "i % 3 == 0" same
+arrow "no" ljust
+D5: diamond "i % 5 == 0" same
+arrow "no" ljust
+Pi: shape flowChartInputOutput "print i" wid 2.2in ht 0.45in
+arrow
+Inc: box "i = i + 1" same
+
+# i <= 100 is no: out to the right, to End.
+End: oval "End" wid 1.2in ht 0.45in with .w at Chk.e + (0.6in, 0)
+arrow "no" above from Chk.e to End.w
+
+# Each multiple's yes: its print, to the right.
+Pfb: shape flowChartInputOutput "print \"FizzBuzz\"" wid 2.2in ht 0.45in with .w at D15.e + (0.6in, 0)
+arrow "yes" above from D15.e to Pfb.w + (Pfb.wid/10, 0)
+
+Pf: shape flowChartInputOutput "print \"Fizz\"" wid 2.2in ht 0.45in with .w at D3.e + (0.6in, 0)
+arrow "yes" above from D3.e to Pf.w + (Pf.wid/10, 0)
+
+Pb: shape flowChartInputOutput "print \"Buzz\"" wid 2.2in ht 0.45in with .w at D5.e + (0.6in, 0)
+arrow "yes" above from D5.e to Pb.w + (Pb.wid/10, 0)
+
+# The three prints join one line down the right side, into i = i + 1.
+rightx = Pfb.e.x + 0.4in
+arrow from Pfb.e - (Pfb.wid/10, 0) to (rightx, Pfb.y) then to (rightx, Inc.y) then to Inc.e
+line from Pf.e - (Pf.wid/10, 0) to (rightx, Pf.y)
+line from Pb.e - (Pb.wid/10, 0) to (rightx, Pb.y)
+
+# From i = i + 1, round the left side, back into i <= 100.
+leftx = Chk.w.x - 0.4in
+arrow from Inc.w to (leftx, Inc.y) then to (leftx, Chk.y) then to Chk.w

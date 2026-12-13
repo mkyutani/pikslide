@@ -1,0 +1,44 @@
+# FizzBuzz: for i from 1 to 100.
+
+lineht = 0.3in
+
+down
+Start: oval "Start" fit
+arrow
+Init: box "i = 1" fit
+arrow
+Check: diamond "i <= 100" wid 2in ht 0.7in
+arrow "yes" ljust
+D15: diamond "i % 15 == 0" same
+arrow "no" ljust
+D3: diamond "i % 3 == 0" same
+arrow "no" ljust
+D5: diamond "i % 5 == 0" same
+arrow "no" ljust
+PrintI: shape flowChartInputOutput "print i" wid 1.6in ht 0.45in
+arrow
+Next: box "i = i + 1" fit
+
+# Out of the loop: to the end, on the right.
+End: oval "End" fit with .w at 1in right of Check.e
+arrow "no" above from Check.e to End.w
+
+# Each "yes" goes right to its own print.
+P15: shape flowChartInputOutput "print \"FizzBuzz\"" wid 1.9in ht 0.45in with .w at 0.9in right of D15.e
+P3: shape flowChartInputOutput "print \"Fizz\"" same with .w at (P15.w.x, D3.y)
+P5: shape flowChartInputOutput "print \"Buzz\"" same with .w at (P15.w.x, D5.y)
+inset = P15.wid / 10
+arrow "yes" above from D15.e to P15.w + (inset, 0)
+arrow "yes" above from D3.e to P3.w + (inset, 0)
+arrow "yes" above from D5.e to P5.w + (inset, 0)
+
+# The prints join one line down the right, into i = i + 1.
+rightx = P15.e.x + 0.3in
+line from P15.e - (inset, 0) to (rightx, P15.y)
+line from P3.e - (inset, 0) to (rightx, P3.y)
+line from P5.e - (inset, 0) to (rightx, P5.y)
+arrow from (rightx, P15.y) to (rightx, Next.y) then to Next.e
+
+# The loop: round the left, back to the test.
+leftx = Check.w.x - 0.3in
+arrow from Next.w to (leftx, Next.y) then to (leftx, Check.y) then to Check.w

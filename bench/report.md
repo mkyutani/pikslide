@@ -24,30 +24,54 @@ pikslide is the text. A `.pik` places shapes one after another and
 relative to one another, with no coordinates to work out, and pikslide
 renders it into editable shapes in the deck's theme.
 
-What does each cost the LLM? Claude Opus 5.5, in Claude Code, drew the
-same flowchart three ways, five times each, each time until it had
-looked at its own rendering and judged it done:
+What does each cost the LLM, and does the answer hold for a light model
+as for a strong one? Claude Opus 5.5 and Claude Haiku 5.5, in Claude
+Code, each drew the same flowchart three ways, five times each, each
+time until it had looked at its own rendering and judged it done:
 
 | per run, mean ± sd (n = 5) | pikslide | python-pptx | raw XML |
 |---|---:|---:|---:|
-| cost, at API rates | **$0.34** ± 0.03 | $0.54 ± 0.05 | $1.66 ± 0.07 |
-| output tokens | **6,556** ± 914 | 15,974 ± 1,585 | 51,711 ± 1,326 |
-| minutes | **1.3** ± 0.1 | 2.6 ± 0.3 | 7.5 ± 1.0 |
-| turns | **8.4** ± 1.7 | 11.0 ± 1.6 | 29.4 ± 2.7 |
-| renders | **1.0** ± 0.0 | 2.4 ± 0.5 | 2.4 ± 0.5 |
-| what it wrote | **1.2–2.0 KB**: 40–51 lines of `.pik` | 7.0–8.0 KB: 220–264 lines of Python | 36.9–40.6 KB: 14–16 XML parts |
+| **Claude Opus 5.5** | | | |
+| cost, at API rates | **$0.28** ± 0.05 | $0.60 ± 0.09 | $1.53 ± 0.13 |
+| output tokens | **4,879** ± 1,286 | 16,731 ± 3,567 | 48,463 ± 4,015 |
+| minutes | **0.9** ± 0.3 | 2.9 ± 0.6 | 6.6 ± 0.6 |
+| turns | **8.6** ± 0.9 | 16.0 ± 3.4 | 26.6 ± 1.3 |
+| renders | **1.2** ± 0.4 | 3.0 ± 0.7 | 2.0 ± 0.0 |
+| **Claude Haiku 5.5** | | | |
+| cost, at API rates | **$0.023** ± 0.004 | $0.038 ± 0.008 | $0.066 ± 0.013 |
+| output tokens | **25,209** ± 2,497 | 46,706 ± 10,580 | 77,828 ± 8,829 |
+| minutes | **2.1** ± 0.2 | 3.7 ± 0.5 | 5.1 ± 0.5 |
+| turns | **11.0** ± 3.2 | **11.0** ± 4.2 | 22.4 ± 1.5 |
+| renders | **1.2** ± 0.4 | 2.8 ± 0.8 | 2.4 ± 0.5 |
+| **what it wrote**, either model | **1.5–1.9 KB**: 42–54 lines of `.pik` | 7.4–14.6 KB: 213–381 lines of Python | 29.5–37.9 KB: 11–16 XML parts |
+
+![For each model, the mean cost, output tokens and minutes of a run, by method](report.svg)
 
 - **Against having the LLM write the `.pptx` itself**, the first thing
-  one would try, pikslide costs a fifth as much, writes an eighth of the
-  output, and is done in under a fifth of the time, in under a third of
-  the turns.
-- **Against python-pptx**, the closest of the two, pikslide costs 37%
-  less, writes 59% less output, takes half the time, and renders once.
+  one would try, pikslide with Opus costs under a fifth as much, writes
+  a tenth of the output, and is done in under a seventh of the time, in
+  a third of the turns. With Haiku it costs a third as much, writes a
+  third of the output, and takes under half the time and half the
+  turns.
+- **Against python-pptx**, the closer of the two, pikslide with Opus
+  costs 53% less, writes 71% less output, takes 70% less time and 46%
+  fewer turns, and renders 1.2 times where python-pptx renders 3. With
+  Haiku it costs 40% less, writes 46% less output and takes 42% less
+  time, in as many turns, and renders 1.2 times to 2.8.
+- **A light model narrows the gap, but doesn't close it.** Haiku thinks
+  at length whatever it draws with, so a method's share of what it
+  writes is smaller (see *Thinking*, below). What doesn't shrink is
+  what pikslide spares it: the layout code, and the coordinates.
+- **The cheapest slide is Haiku's with pikslide**: $0.023 a run, a
+  twelfth of Opus with pikslide and a twenty-sixth of Opus with
+  python-pptx, and all five as the task says, from the same
+  reference that Opus reads.
 
 On each of these, the five runs of one method don't overlap the five of
-another, but for two: python-pptx's turns overlap pikslide's, and
-python-pptx and raw XML rendered as often as each other. All fifteen
-slides are as the task says.
+another, but for these: with Haiku, pikslide's and python-pptx's costs
+($0.020–0.030 against $0.028–0.047) and turns (8–16 against 7–17)
+overlap; and renders, with either model, meet at two. All thirty slides
+are as the task says.
 
 ## The task
 
@@ -79,128 +103,155 @@ above it doesn't meet, then render again.*
 
 ## How it was measured
 
-- **The run.** `claude -p` (Claude Code 2.1.330), model
-  `claude-opus-5-5`, effort `xhigh`, logged in with a Claude
-  subscription, with pikslide 0.7.0. Each run starts in a new directory
-  outside `$HOME` and this repository, with a Claude Code config
-  directory of its own: no CLAUDE.md, settings, hooks or memory, auto
-  memory off, skills off, no MCP servers, and only the Bash, Read, Write
-  and Edit tools. The raw XML runs may not run Python, Node, Perl, Ruby
-  or uv. All three render with PowerPoint (`pikslide --png`, or
-  `render-png`, which calls the same code).
+- **The run.** `claude -p` (Claude Code 2.1.346), models
+  `claude-opus-5-5` and `claude-haiku-5-5`, effort `xhigh` for both,
+  logged in with a Claude subscription, with pikslide 0.11.1 as it is
+  on `main` after #101, whose `--help llm` is 16 KB. Each run starts in
+  a new directory outside `$HOME` and this repository, with a Claude
+  Code config directory of its own: no CLAUDE.md, settings, hooks or
+  memory, auto memory off, skills off, no MCP servers, and only the
+  Bash, Read, Write and Edit tools. The raw XML runs may not run Python,
+  Node, Perl, Ruby or uv. All three render with PowerPoint
+  (`pikslide --png`, or `render-png`, which calls the same code).
 - **Done** is when the LLM, having looked at its PNG, says so; every run
-  got there, none hit the 45-minute or $20 cap. One python-pptx run was
-  made again: PowerPoint hadn't answered when it rendered.
+  got there, none hit the 45-minute or $20 cap. Rounds 2 and 3, of
+  every model and method, were made again: the first time, other
+  applications had been busy on the machine, which shows in the
+  minutes.
 - **Tokens** are Claude Code's own count for the run: input, cache writes,
-  cache reads and output (thinking included). Their total is dominated by
+  cache reads and output, thinking included. Their total is dominated by
   cache reads, each turn reading the conversation so far again, so it
-  overstates what the reading costs.
-- **Cost** is Claude Code's `total_cost_usd` at Opus 5.5's API list rates,
-  which reproduce every run's figure: per million tokens, $4 input, $8
-  cache write (one-hour cache), $0.20 cache read and $20 output. The runs
-  themselves were on a subscription.
-- The methods were interleaved, their order rotated each round.
-  [run.py](run.py) runs them, [summarize.py](summarize.py) tabulates
-  them, and each run's prompt, statistics (`run.json`), program and deck
-  are in `results/fizzbuzz/METHOD/NN/`.
+  overstates what the reading costs. Claude Code also counts the
+  thinking apart; `run.json` doesn't keep that, but the output the
+  runs printed does, for rounds 2 to 5, and *Thinking* below is from
+  those twenty-four runs.
+- **Cost** is Claude Code's `total_cost_usd` at the models' API list
+  rates, which reproduce every run's figure. Per million tokens, Opus
+  5.5: $4 input, $8 cache write (one-hour cache), $0.20 cache read and
+  $20 output; Haiku 5.5: $0.10, $0.20, $0.01 and $0.50, five times that
+  for a request whose prompt is over 100,000 tokens, as one in each of
+  two Haiku raw XML runs was. The runs themselves were on a
+  subscription.
+- The models and the methods were interleaved, their order rotated each
+  round. [run.py](run.py) runs them, [summarize.py](summarize.py)
+  tabulates them, [chart.py](chart.py) draws the chart, and each run's
+  prompt, statistics (`run.json`), program and deck are in
+  `results/fizzbuzz/MODEL/METHOD/NN/`.
 
 ## Results
 
-### pikslide
-
-| run | cost | turns | output | cache writes | cache reads | all tokens | renders | minutes |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | $0.38 | 9 | 7,379 | 24,630 | 164,600 | 196,627 | 1 | 1.4 |
-| 2 | $0.31 | 7 | 5,509 | 22,578 | 113,925 | 142,026 | 1 | 1.2 |
-| 3 | $0.36 | 8 | 7,443 | 23,141 | 146,894 | 177,494 | 1 | 1.4 |
-| 4 | $0.35 | 11 | 6,754 | 22,322 | 176,505 | 205,599 | 1 | 1.4 |
-| 5 | $0.31 | 7 | 5,695 | 21,703 | 117,544 | 144,956 | 1 | 1.1 |
-
-### python-pptx
-
-| run | cost | turns | output | cache writes | cache reads | all tokens | renders | minutes |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | $0.47 | 9 | 13,304 | 21,792 | 134,783 | 169,895 | 2 | 2.2 |
-| 2 | $0.55 | 12 | 16,392 | 23,025 | 177,288 | 216,723 | 2 | 2.7 |
-| 3 | $0.55 | 10 | 15,955 | 26,216 | 107,894 | 150,077 | 2 | 2.6 |
-| 4 | $0.57 | 11 | 16,824 | 25,123 | 182,063 | 224,028 | 3 | 2.9 |
-| 5 | $0.58 | 13 | 17,396 | 25,531 | 155,968 | 198,911 | 3 | 2.9 |
-
-### Raw XML
-
-| run | cost | turns | output | cache writes | cache reads | all tokens | renders | minutes |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | $1.58 | 26 | 49,778 | 62,677 | 430,074 | 542,551 | 2 | 6.7 |
-| 2 | $1.69 | 29 | 53,235 | 65,313 | 523,033 | 641,605 | 2 | 7.3 |
-| 3 | $1.76 | 33 | 52,524 | 71,513 | 676,244 | 800,313 | 3 | 9.3 |
-| 4 | $1.65 | 28 | 51,850 | 62,227 | 562,950 | 677,053 | 2 | 7.2 |
-| 5 | $1.62 | 31 | 51,169 | 62,231 | 511,194 | 624,620 | 3 | 7.0 |
-
-### Comparison
+### Claude Opus 5.5
 
 | per run: mean ± sd (min–max) | pikslide | python-pptx | raw XML |
 |---|---:|---:|---:|
-| cost | **$0.34** ± 0.03 (0.31–0.38) | $0.54 ± 0.05 (0.47–0.58) | $1.66 ± 0.07 (1.58–1.76) |
-| output tokens | **6,556** ± 914 (5,509–7,443) | 15,974 ± 1,585 (13,304–17,396) | 51,711 ± 1,326 (49,778–53,235) |
-| cache writes | 22,875 ± 1,109 (21,703–24,630) | 24,337 ± 1,856 (21,792–26,216) | 64,792 ± 3,970 (62,227–71,513) |
-| cache reads | 143,894 ± 27,810 (113,925–176,505) | 151,599 ± 30,822 (107,894–182,063) | 540,699 ± 89,844 (430,074–676,244) |
-| all tokens | 173,340 ± 29,096 (142,026–205,599) | 191,927 ± 31,349 (150,077–224,028) | 657,228 ± 93,974 (542,551–800,313) |
-| turns | 8.4 ± 1.7 (7–11) | 11.0 ± 1.6 (9–13) | 29.4 ± 2.7 (26–33) |
-| renders | **1.0** ± 0.0 (1–1) | 2.4 ± 0.5 (2–3) | 2.4 ± 0.5 (2–3) |
-| minutes | **1.3** ± 0.1 (1.1–1.4) | 2.6 ± 0.3 (2.2–2.9) | 7.5 ± 1.0 (6.7–9.3) |
+| cost | **$0.28** ± 0.05 (0.23–0.34) | $0.60 ± 0.09 (0.52–0.74) | $1.53 ± 0.13 (1.32–1.67) |
+| output tokens | **4,879** ± 1,286 (3,873–6,697) | 16,731 ± 3,567 (14,159–22,922) | 48,463 ± 4,015 (42,202–53,111) |
+| cache writes | 19,747 ± 2,233 (17,037–22,395) | 27,976 ± 2,596 (24,219–30,953) | 58,676 ± 4,955 (50,580–64,138) |
+| cache reads | 115,444 ± 26,762 (95,259–155,441) | 193,041 ± 32,697 (143,533–218,677) | 446,314 ± 59,585 (367,002–515,678) |
+| all tokens | 140,085 ± 30,088 (118,206–184,551) | 237,767 ± 36,751 (182,742–271,428) | 553,474 ± 64,981 (459,806–623,140) |
+| turns | **8.6** ± 0.9 (8–10) | 16.0 ± 3.4 (11–19) | 26.6 ± 1.3 (25–28) |
+| renders | **1.2** ± 0.4 (1–2) | 3.0 ± 0.7 (2–4) | 2.0 ± 0.0 (2–2) |
+| minutes | **0.9** ± 0.3 (0.7–1.3) | 2.9 ± 0.6 (2.3–3.8) | 6.6 ± 0.6 (5.8–7.4) |
 
-Where the cost goes, per run:
+### Claude Haiku 5.5
+
+| per run: mean ± sd (min–max) | pikslide | python-pptx | raw XML |
+|---|---:|---:|---:|
+| cost | **$0.023** ± 0.004 (0.020–0.030) | $0.038 ± 0.008 (0.028–0.047) | $0.066 ± 0.013 (0.051–0.079) |
+| output tokens | **25,209** ± 2,497 (23,203–29,464) | 46,706 ± 10,580 (35,258–57,460) | 77,828 ± 8,829 (65,611–86,718) |
+| cache writes | 38,699 ± 4,584 (34,852–46,543) | 57,297 ± 10,134 (42,594–67,374) | 86,601 ± 9,665 (73,051–95,866) |
+| cache reads | 275,015 ± 157,013 (185,944–553,903) | 341,839 ± 168,235 (178,524–618,193) | 478,766 ± 99,718 (329,355–601,163) |
+| all tokens | 338,944 ± 163,972 (244,015–629,942) | 445,860 ± 179,721 (256,388–740,209) | 643,213 ± 116,618 (468,031–779,454) |
+| turns | **11.0** ± 3.2 (8–16) | **11.0** ± 4.2 (7–17) | 22.4 ± 1.5 (20–24) |
+| renders | **1.2** ± 0.4 (1–2) | 2.8 ± 0.8 (2–4) | 2.4 ± 0.5 (2–3) |
+| minutes | **2.1** ± 0.2 (1.9–2.3) | 3.7 ± 0.5 (3.0–4.1) | 5.1 ± 0.5 (4.5–5.5) |
+
+### Where the cost goes
+
+Per run:
 
 | | pikslide | python-pptx | raw XML |
 |---|---:|---:|---:|
-| output, $20/M | $0.13 | $0.32 | $1.03 |
-| cache writes, $8/M | $0.18 | $0.19 | $0.52 |
-| cache reads, $0.20/M | $0.03 | $0.03 | $0.11 |
-| all | $0.34 | $0.54 | $1.66 |
+| **Opus 5.5** | | | |
+| output, $20/M | $0.10 | $0.33 | $0.97 |
+| cache writes, $8/M | $0.16 | $0.22 | $0.47 |
+| cache reads, $0.20/M | $0.02 | $0.04 | $0.09 |
+| all | $0.28 | $0.60 | $1.53 |
+| **Haiku 5.5** | | | |
+| output, $0.50/M | $0.013 | $0.023 | $0.039 |
+| cache writes, $0.20/M | $0.008 | $0.012 | $0.017 |
+| cache reads, $0.01/M | $0.003 | $0.003 | $0.005 |
+| requests over 100,000 tokens | | | $0.004 |
+| all | $0.023 | $0.038 | $0.066 |
+
+### Thinking
+
+Of the output, how much is thinking, and how much is what the LLM
+wrote: its program, its commands and what it said. Per run, in the
+twenty-four runs of rounds 2 to 5:
+
+| output tokens | pikslide | python-pptx | raw XML |
+|---|---:|---:|---:|
+| Opus 5.5, written | 2,502 | 7,370 | 25,443 |
+| Haiku 5.5, written | 2,847 | 7,241 | 22,226 |
+| Opus 5.5, thinking | 2,570 | 9,406 | 21,857 |
+| Haiku 5.5, thinking | 22,753 | 42,327 | 55,013 |
+
+The two models write about as much as each other with each method: the
+method decides it. Thinking is where they part. Opus thinks about as
+much as it writes; Haiku thinks most of its output, 89% of it with
+pikslide, nine times as much as Opus there. And Haiku's thinking
+depends less on the method: python-pptx makes it think 1.9 times as
+much as pikslide does, where it makes Opus think 3.7 times as much. So
+the ratios between the methods shrink with Haiku: python-pptx writes
+2.5 to 3 times what pikslide writes, with either model, but its whole
+output is 3.4 times pikslide's with Opus, and 1.9 times with Haiku.
+
+### What makes the difference
 
 - **Writing the `.pptx` by hand costs the most of everything.** A raw
   XML run writes the whole package: content types, relationships,
-  presentation, slide master, layout, theme and the slide, 14 to 16
-  parts, about 25 KB of XML for the slide alone, every shape's position
-  and every bend of every line in coordinates. That is $1.03 of output, and 29
-  turns whose conversation grows with all it has written, read again
-  each turn.
+  presentation, slide master, layout, theme and the slide, 11 to 16
+  parts, about 19 to 25 KB of XML for the slide alone, every shape's
+  position and every bend of every line in coordinates. With Opus that
+  is $0.97 of output, and 27 turns whose conversation grows with all it
+  has written, read again each turn.
 - **python-pptx writes the package, but the LLM still places every
-  shape.** Every python-pptx run wrote a small layout engine before it
-  drew anything: 9 to 16 functions of its own to place a shape by its
-  center, find where a parallelogram's slanted side is, draw a polyline,
-  put a label beside a line, and a running `y` down the column. Only
-  then could it place each shape.
+  shape.** Every python-pptx run, with either model, wrote a small
+  layout engine before it drew anything: 6 to 19 functions of its own to
+  find a shape's sides, draw a line or a path of segments, and put a
+  label beside a line or above it, one of them even a check of its own
+  geometry (381 lines). Only then could it place each shape.
 - **pikslide is that engine already**, so a `.pik` says only what goes
   where, relative to what:
 
   ```
-  End: oval "End" same as Start with .w at Cond.e + (side, 0)
-  arrow from Cond.e to End.w "no" above
+  End: oval "End" fit with .w at 1in right of Check.e
+  arrow "no" above from Check.e to End.w
   ```
 
-  It is a fifth the length of the python-pptx script and under a
-  twentieth of the hand-written XML. Output, thinking included, is where pikslide
-  saves most: $0.19 of the $0.20 between it and python-pptx.
-- **One render.** Every pikslide run rendered once and was done. The
-  reference tells it to check a diagram with `--check`, which prints
-  where every object went, and any overlap, as JSON, without a picture
-  to make and read. The python-pptx and raw XML runs rendered two or
-  three times, looking at a PNG each time to see what they had drawn.
-- **What pikslide pays is the reference**, `pikslide --help llm` (24.5
-  KB), read once a run and cached. Even so, its cache writes come out
-  about the same as python-pptx's: python-pptx reads no reference, but
-  its longer script and its extra renders go into the conversation
-  instead.
-- **Not told apart from python-pptx in five runs: all tokens and
-  turns.** Both are mostly cache reads, the conversation read again each
-  turn, and their ranges overlap: pikslide's means are lower, but five
-  runs can't say that they are. Against raw XML they can: a quarter of
-  the tokens, and under a third of the turns.
+  It is a fifth the length of the python-pptx script and a twentieth of
+  the hand-written XML. Output is where pikslide saves most: with Opus,
+  $0.24 of the $0.32 between it and python-pptx.
+- **About one render.** Eight of the ten pikslide runs rendered once and
+  were done. The reference tells the LLM to check a diagram with
+  `--check`, which prints where every object went, and any overlap, as
+  JSON, without a picture to make and read. The python-pptx and raw XML
+  runs rendered two to four times, looking at a PNG each time to see
+  what they had drawn.
+- **What pikslide pays is the reference**, `pikslide --help llm` (16 KB),
+  read once a run and cached. With Opus its cache writes are 29% below
+  python-pptx's, which reads no reference but puts its longer script and
+  its extra renders into the conversation instead.
+- **Not told apart from python-pptx in five runs:** all tokens, with
+  either model, and, with Haiku, cost and turns. All tokens are mostly
+  cache reads, the conversation read again each turn, and their ranges
+  overlap: pikslide's means are lower, but five runs can't say that
+  they are.
 
 ### Quality
 
-All fifteen slides are as the task says. [check.py](check.py) read every
+All thirty slides are as the task says. [check.py](check.py) read every
 deck: one slide, the twelve shapes each of its kind and with its text,
 four "yes" and four "no" labels, and nothing else on it, no other text,
 placeholder or notes. Every PNG, rendered again from its deck with
@@ -209,8 +260,8 @@ prints joining one line into `i = i + 1` and the loop going back round
 the left, with no line crossing a shape or another line, and no text
 overlapping a line. The PNGs aren't kept; `render-png` draws one again
 from a run's deck. pikslide drew `Start` and `End` as pills, as its
-`oval` is; the other runs drew ellipses. No method bought its cost with
-a worse slide.
+`oval` is; the other runs drew ellipses. No method, and no model,
+bought its cost with a worse slide.
 
 ## Discussion: beyond the benchmark
 
@@ -224,23 +275,25 @@ figures above.
   placed by the ones before it. Adding a step after `i = 1` to a run's
   `.pik` took two lines; every shape below it moved down, the prints'
   line and the loop followed, and `--check` found nothing wrong.
-  pikslide renders it again in about a second. Changing a python-pptx
-  slide means changing a Python program of 220 lines or more, and knowing
-  python-pptx; changing a hand-written one, 25 KB of slide XML.
+  pikslide writes the deck again in under a second, PowerPoint's
+  picture of it aside. Changing a python-pptx slide means changing a
+  Python program of 213 lines or more, and knowing python-pptx;
+  changing a hand-written one, 19 KB or more of slide XML.
 - **Editing with an LLM costs little.** Asked for a change, the LLM
-  reads and rewrites a `.pik` a fifth the size of the script, under a
+  reads and rewrites a `.pik` a fifth the size of the script, a
   twentieth of the XML, and changes the lines it is about, not the
   coordinates below them.
 - **Editing in PowerPoint, and back.** The deck is native shapes, each
-  named after its label in the `.pik` (`Start`, `Init`, `Cond`, … where
-  python-pptx's are `Oval 1`, `Rectangle 2`, …). A person can finish the
-  slide in PowerPoint, and an LLM given the edited deck can match each
-  shape to its line and carry the edits into the `.pik`.
+  named after its label in the `.pik` (`Start`, `Init`, `Check`, …),
+  where half the python-pptx decks left PowerPoint's own names
+  (`Oval 1`, `Rectangle 2`, …). A person can finish the slide in
+  PowerPoint, and an LLM given the edited deck can match each shape to
+  its line and carry the edits into the `.pik`.
 - **Reproducible.** The same `.pik` renders the same deck. A run's
-  `.pik`, rendered again hours later, wrote every part of the `.pptx`
-  byte for byte as the run had; only the zip's file times differ. The
-  `.pik` is what to keep, in git, and what a diff shows. (With the same
-  pikslide and fonts: `fit` measures text in the fonts installed.)
+  `.pik`, rendered again, wrote every part of the `.pptx` byte for byte
+  as the run had; only the zip's file times differ. The `.pik` is what
+  to keep, in git, and what a diff shows. (With the same pikslide and
+  fonts: `fit` measures text in the fonts installed.)
 - **A diagram is text.** It can be pasted into a chat, an issue, a review
   or a Markdown file, and taken apart and put together: a block,
   `[ … ]`, goes from one diagram into another with its names.
@@ -254,12 +307,16 @@ figures above.
 
 ## Caveats
 
-- One task, one model, one effort setting, five runs a method. Runs
-  vary: pikslide's cost from $0.31 to $0.38, python-pptx's from $0.47 to
-  $0.58, raw XML's from $1.58 to $1.76.
-- What the task doesn't specify is up to the LLM. All ten python-pptx
-  and raw XML runs colored their shapes, and six set the shapes' text in
-  a monospace font; one pikslide run colored its shapes. Coloring takes
-  output: that pikslide run wrote 7,379 output tokens, against 5,509 to
-  7,443 for the five.
+- One task, two models, one effort setting, five runs of each model and
+  method. Runs vary: with Opus, pikslide's cost from $0.23 to $0.34,
+  python-pptx's from $0.52 to $0.74, raw XML's from $1.32 to $1.67; with
+  Haiku, $0.020 to $0.030, $0.028 to $0.047 and $0.051 to $0.079.
+- The minutes include PowerPoint's renders, which take longer when
+  PowerPoint has to start, and the time the API takes to answer, which
+  the machine doesn't decide. Rounds 2 and 3 were made again for that
+  reason; the tokens, cost, turns and renders don't depend on it.
+- What the task doesn't specify is up to the LLM. Nineteen of the twenty
+  python-pptx and raw XML runs colored their shapes, and two, both
+  Opus's, set the shapes' text in a monospace font; no pikslide run
+  colored its shapes.
 - Cost is at API list rates; the runs were on a subscription.

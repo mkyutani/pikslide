@@ -1,0 +1,42 @@
+# FizzBuzz as a flowchart: one column of steps, the three "yes" exits
+# going right to their prints, which join one line down the right side.
+lineht = 0.3in
+
+down
+Begin: oval "Start" wid 1.0in ht 0.42in
+arrow
+Init: box "i = 1" wid 1.4in ht 0.42in
+arrow
+Loop: diamond "i <= 100" wid 2in ht 0.65in
+arrow "yes" ljust
+Is15: diamond "i % 15 == 0" same
+arrow "no" ljust
+Is3: diamond "i % 3 == 0" same
+arrow "no" ljust
+Is5: diamond "i % 5 == 0" same
+arrow "no" ljust
+Show: shape flowChartInputOutput "print i" wid 2in ht 0.45in
+arrow
+Step: box "i = i + 1" wid 1.4in ht 0.42in
+
+# Yes exits: each to its own print, to the right of its diamond.
+PFB: shape flowChartInputOutput "print \"FizzBuzz\"" wid 2in ht 0.45in with .w at Is15.e + (0.5in, 0)
+arrow "yes" above from Is15.e to PFB.w + (PFB.wid / 10, 0)
+PF: shape flowChartInputOutput "print \"Fizz\"" wid 2in ht 0.45in with .w at Is3.e + (0.5in, 0)
+arrow "yes" above from Is3.e to PF.w + (PF.wid / 10, 0)
+PB: shape flowChartInputOutput "print \"Buzz\"" wid 2in ht 0.45in with .w at Is5.e + (0.5in, 0)
+arrow "yes" above from Is5.e to PB.w + (PB.wid / 10, 0)
+
+# The three prints join one line down the right side, into i = i + 1.
+rightx = PFB.e.x + 0.4in
+arrow from PFB.e - (PFB.wid / 10, 0) to (rightx, PFB.y) then to (rightx, Step.y) then to Step.e
+line from PF.e - (PF.wid / 10, 0) to (rightx, PF.y)
+line from PB.e - (PB.wid / 10, 0) to (rightx, PB.y)
+
+# No: from the loop test to End, to its right.
+End: oval "End" wid 0.9in ht 0.42in with .w at Loop.e + (0.6in, 0)
+arrow "no" above from Loop.e to End.w
+
+# Round the left side, back into the loop test.
+leftx = Loop.w.x - 0.4in
+arrow from Step.w to (leftx, Step.y) then to (leftx, Loop.y) then to Loop.w

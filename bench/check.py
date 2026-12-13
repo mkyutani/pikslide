@@ -1,9 +1,9 @@
-"""Check each fizzbuzz run's deck against the task, from the .pptx itself:
-one slide; the twelve shapes, each of its kind and with its text; four
-"yes" and four "no" labels; and nothing else on it, no other text, no
-placeholder and no notes. What the deck can't tell -- that each arrow
-goes where the task says, that lines don't cross and text doesn't
-overlap -- is for looking at its PNG. Prints Markdown."""
+"""Check each fizzbuzz run's deck, every model's, against the task, from
+the .pptx itself: one slide; the twelve shapes, each of its kind and
+with its text; four "yes" and four "no" labels; and nothing else on it,
+no other text, no placeholder and no notes. What the deck can't tell --
+that each arrow goes where the task says, that lines don't cross and
+text doesn't overlap -- is for looking at its PNG. Prints Markdown."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from pptx import Presentation
 
 RESULTS = Path(__file__).resolve().parent / "results" / "fizzbuzz"
 METHODS = ("pikslide", "python-pptx", "raw-xml")
+MODELS = ("claude-opus-5-5", "claude-haiku-5-5")
 SHAPES = {
     "Start": "oval", "End": "oval", "i = 1": "rectangle", "i = i + 1": "rectangle",
     "i <= 100": "diamond", "i % 15 == 0": "diamond", "i % 3 == 0": "diamond", "i % 5 == 0": "diamond",
@@ -55,11 +56,15 @@ def check(pptx: Path) -> list[str]:
 
 
 def main() -> None:
-    print("| method | run | deck |\n|---|---:|---|")
-    for method in METHODS:
-        for run in sorted((RESULTS / method).glob("[0-9][0-9]")):
-            problems = check(run / "fizzbuzz.pptx")
-            print(f"| {method} | {run.name} | {'; '.join(problems) or 'as the task says'} |")
+    print("| model | method | run | deck |\n|---|---|---:|---|")
+    models = sorted((p.name for p in RESULTS.iterdir() if p.is_dir()) if RESULTS.is_dir() else [],
+                    key=lambda m: (MODELS.index(m), "") if m in MODELS else (len(MODELS), m))
+    for model in models:
+        for method in METHODS:
+            for run in sorted((RESULTS / model / method).glob("[0-9][0-9]")):
+                deck = run / "fizzbuzz.pptx"
+                problems = check(deck) if deck.exists() else ["no deck"]
+                print(f"| {model} | {method} | {run.name} | {'; '.join(problems) or 'as the task says'} |")
 
 
 if __name__ == "__main__":

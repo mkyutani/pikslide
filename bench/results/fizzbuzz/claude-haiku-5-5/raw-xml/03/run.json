@@ -1,0 +1,26 @@
+{
+  "task": "fizzbuzz",
+  "method": "raw-xml",
+  "round": 3,
+  "model": "claude-haiku-5-5",
+  "effort": "xhigh",
+  "exit_code": 0,
+  "timed_out": false,
+  "finished": true,
+  "seconds": 272.1,
+  "started": "2026-12-14T02:32:15",
+  "claude_version": "2.1.346 (Claude Code)",
+  "pikslide_version": "pikslide 0.11.1",
+  "auth_method": "claude.ai",
+  "help_llm_sha256": "f888c7454b72",
+  "input_tokens": 20,
+  "cache_write_tokens": 80214,
+  "cache_read_tokens": 449576,
+  "output_tokens": 72090,
+  "cost_usd": 0.05658556,
+  "turns": 22,
+  "renders": 3,
+  "flags": [
+    "a render wasn't PowerPoint's: PowerPoint didn't answer"
+  ]
+}

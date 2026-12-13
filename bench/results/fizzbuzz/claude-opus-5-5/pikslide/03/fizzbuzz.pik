@@ -1,0 +1,46 @@
+# FizzBuzz: for i from 1 to 100.
+
+gap = 0.35in        # length of the arrows down the main column
+pw = 2.2in          # width of every print
+ph = 0.45in         # height of every print
+inset = pw / 10     # a parallelogram's slanted side at mid-height
+
+# The main column, top to bottom.
+down
+Start: oval "Start" wid 1.2in ht 0.45in
+arrow down gap
+Init: box "i = 1" wid 1.4in ht 0.45in
+arrow down gap
+Check: diamond "i <= 100" wid 2in ht 0.75in
+arrow "yes" ljust down gap
+D15: diamond "i % 15 == 0" same
+arrow "no" ljust down gap
+D3: diamond "i % 3 == 0" same
+arrow "no" ljust down gap
+D5: diamond "i % 5 == 0" same
+arrow "no" ljust down gap
+PrintI: shape flowChartInputOutput "print i" wid pw ht ph
+arrow down gap
+Next: box "i = i + 1" same as Init
+
+# Out of the loop: End, to the right of the test.
+End: oval "End" same as Start with .w at Check.e + (0.9in, 0)
+arrow "no" above from Check.e to End.w
+
+# Each "yes" goes right to its own print.
+PFB: shape flowChartInputOutput "print \"FizzBuzz\"" wid pw ht ph with .w at D15.e + (0.9in, 0)
+PF: shape flowChartInputOutput "print \"Fizz\"" wid pw ht ph with .w at D3.e + (0.9in, 0)
+PB: shape flowChartInputOutput "print \"Buzz\"" wid pw ht ph with .w at D5.e + (0.9in, 0)
+arrow "yes" above from D15.e to PFB.w + (inset, 0)
+arrow "yes" above from D3.e to PF.w + (inset, 0)
+arrow "yes" above from D5.e to PB.w + (inset, 0)
+
+# The three prints join into one line down the right, into i = i + 1.
+rightx = PFB.e.x + 0.3in
+arrow from PFB.e - (inset, 0) to (rightx, PFB.y) then to (rightx, Next.y) then to Next.e
+line from PF.e - (inset, 0) to (rightx, PF.y)
+line from PB.e - (inset, 0) to (rightx, PB.y)
+
+# The loop: round the left, back into the test.
+leftx = Check.w.x - 0.4in
+arrow from Next.w to (leftx, Next.y) then to (leftx, Check.y) then to Check.w

@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="630" viewBox="0 0 900 630" role="img" aria-labelledby="title desc">
+<title id="title">fizzbuzz: what a run took, by model and method</title>
+<desc id="desc">Claude Opus 5.5, pikslide: cost $0.28, output tokens 4,879, minutes 0.9; Claude Opus 5.5, python-pptx: cost $0.60, output tokens 16,731, minutes 2.9; Claude Opus 5.5, raw XML: cost $1.53, output tokens 48,463, minutes 6.6; Claude Haiku 5.5, pikslide: cost $0.023, output tokens 25,209, minutes 2.1; Claude Haiku 5.5, python-pptx: cost $0.038, output tokens 46,706, minutes 3.7; Claude Haiku 5.5, raw XML: cost $0.066, output tokens 77,828, minutes 5.1</desc>
+<style>text{font-family:system-ui, -apple-system, "Segoe UI", sans-serif} .bg{fill:#ffffff} .ink{fill:#191919} .ink2{fill:#666666} .grid{stroke:#e7e7e7} .axis{stroke:#c2c2c2} @media (prefers-color-scheme: dark){.bg{fill:#191919} .ink{fill:#efefef} .ink2{fill:#9c9c9c} .grid{stroke:#303030} .axis{stroke:#474747}}</style>
+<rect width="900" height="630" class="bg"/>
+<text x="16" y="26" class="ink" font-size="16" font-weight="600">fizzbuzz: what one run took, by model and method</text>
+<text x="16" y="46" class="ink2" font-size="12">The mean of 5 runs. Each panel has its own scale.</text>
+<text x="16" y="82" class="ink" font-size="14" font-weight="600">Claude Opus 5.5</text>
+<text x="16.0" y="106.0" class="ink2" font-size="12">cost per run (USD, API rates)</text>
+<line x1="62.0" x2="297.3" y1="302.0" y2="302.0" class="axis" stroke-width="1"/>
+<text x="56.0" y="306.0" class="ink2" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">0</text>
+<line x1="62.0" x2="297.3" y1="259.5" y2="259.5" class="grid" stroke-width="1"/>
+<text x="56.0" y="263.5" class="ink2" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">$0.5</text>
+<line x1="62.0" x2="297.3" y1="217.0" y2="217.0" class="grid" stroke-width="1"/>
+<text x="56.0" y="221.0" class="ink2" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">$1.0</text>
+<line x1="62.0" x2="297.3" y1="174.5" y2="174.5" class="grid" stroke-width="1"/>
+<text x="56.0" y="178.5" class="ink2" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">$1.5</text>
+<line x1="62.0" x2="297.3" y1="132.0" y2="132.0" class="grid" stroke-width="1"/>
+<text x="56.0" y="136.0" class="ink2" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">$2.0</text>
+<path d="M89.2,302.0 V282.3 Q89.2,278.3 93.2,278.3 H109.2 Q113.2,278.3 113.2,282.3 V302.0 Z" class="ink"><title>pikslide: mean $0.28</title></path>
+<text x="101.2" y="272.3" class="ink" font-size="12" text-anchor="middle">$0.28</text>
+<text x="101.2" y="319.0" class="ink2" font-size="11" text-anchor="middle">pikslide</text>
+<path d="M167.7,302.0 V255.2 Q167.7,251.2 171.7,251.2 H187.7 Q191.7,251.2 191.7,255.2 V302.0 Z" class="ink"><title>python-pptx: mean $0.60</title></path>
+<text x="179.7" y="245.2" class="ink" font-size="12" text-anchor="middle">$0.60</text>
+<text x="179.7" y="319.0" class="ink2" font-size="11" text-anchor="middle">python-pptx</text>
+<path d="M246.1,302.0 V176.1 Q246.1,172.1 250.1,172.1 H266.1 Q270.1,172.1 270.1,176.1 V302.0 Z" class="ink"><title>raw XML: mean $1.53</title></path>
+<text x="258.1" y="166.1" class="ink" font-size="12" text-anchor="middle">$1.53</text>
+<text x="258.1" y="319.0" class="ink2" font-size="11" text-anchor="middle">raw XML</text>
+<text x="305.3" y="106.0" class="ink2" font-size="12">output tokens per run</text>
+<line x1="351.3" x2="586.7" y1="302.0" y2="302.0" class="axis" stroke-width="1"/>
+<text x="345.3" y="306.0" class="ink2" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">0</text>
+<line x1="351.3" x2="586.7" y1="245.3" y2="245.3" class="grid" stroke-width="1"/>
+<text x="345.3" y="249.3" class="ink2" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">20K</text>
+<line x1="351.3" x2="586.7" y1="188.7" y2="188.7" class="grid" stroke-width="1"/>
+<text x="345.3" y="192.7" class="ink2" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">40K</text>
+<line x1="351.3" x2="586.7" y1="132.0" y2="132.0" class="grid" stroke-width="1"/>
+<text x="345.3" y="136.0" class="ink2" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">60K</text>
+<path d="M378.6,302.0 V292.2 Q378.6,288.2 382.6,288.2 H398.6 Q402.6,288.2 402.6,292.2 V302.0 Z" class="ink"><title>pikslide: mean 4,879</title></path>
+<text x="390.6" y="282.2" class="ink" font-size="12" text-anchor="middle">4,879</text>
+<text x="390.6" y="319.0" class="ink2" font-size="11" text-anchor="middle">pikslide</text>
+<path d="M457.0,302.0 V258.6 Q457.0,254.6 461.0,254.6 H477.0 Q481.0,254.6 481.0,258.6 V302.0 Z" class="ink"><title>python-pptx: mean 16,731</title></path>
+<text x="469.0" y="248.6" class="ink" font-size="12" text-anchor="middle">16,731</text>
+<text x="469.0" y="319.0" class="ink2" font-size="11" text-anchor="middle">python-pptx</text>
+<path d="M535.4,302.0 V168.7 Q535.4,164.7 539.4,164.7 H555.4 Q559.4,164.7 559.4,168.7 V302.0 Z" class="ink"><title>raw XML: mean 48,463</title></path>
+<text x="547.4" y="158.7" class="ink" font-size="12" text-anchor="middle">48,463</text>
+<text x="547.4" y="319.0" class="ink2" font-size="11" text-anchor="middle">raw XML</text>
+<text x="594.7" y="106.0" class="ink2" font-size="12">minutes per run</text>
+<line x1="640.7" x2="876.0" y1="302.0" y2="302.0" class="axis" stroke-width="1"/>
+<text x="634.7" y="306.0" class="ink2" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">0</text>
+<line x1="640.7" x2="876.0" y1="259.5" y2="259.5" class="grid" stroke-width="1"/>
+<text x="634.7" y="263.5" class="ink2" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">2</text>
+<line x1="640.7" x2="876.0" y1="217.0" y2="217.0" class="grid" stroke-width="1"/>
+<text x="634.7" y="221.0" class="ink2" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">4</text>
+<line x1="640.7" x2="876.0" y1="174.5" y2="174.5" class="grid" stroke-width="1"/>
+<text x="634.7" y="178.5" class="ink2" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">6</text>
+<line x1="640.7" x2="876.0" y1="132.0" y2="132.0" class="grid" stroke-width="1"/>
+<text x="634.7" y="136.0" class="ink2" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">8</text>
+<path d="M667.9,302.0 V287.0 Q667.9,283.0 671.9,283.0 H687.9 Q691.9,283.0 691.9,287.0 V302.0 Z" class="ink"><title>pikslide: mean 0.9</title></path>
+<text x="679.9" y="277.0" class="ink" font-size="12" text-anchor="middle">0.9</text>
+<text x="679.9" y="319.0" class="ink2" font-size="11" text-anchor="middle">pikslide</text>
+<path d="M746.3,302.0 V243.4 Q746.3,239.4 750.3,239.4 H766.3 Q770.3,239.4 770.3,243.4 V302.0 Z" class="ink"><title>python-pptx: mean 2.9</title></path>
+<text x="758.3" y="233.4" class="ink" font-size="12" text-anchor="middle">2.9</text>
+<text x="758.3" y="319.0" class="ink2" font-size="11" text-anchor="middle">python-pptx</text>
+<path d="M824.8,302.0 V165.6 Q824.8,161.6 828.8,161.6 H844.8 Q848.8,161.6 848.8,165.6 V302.0 Z" class="ink"><title>raw XML: mean 6.6</title></path>
+<text x="836.8" y="155.6" class="ink" font-size="12" text-anchor="middle">6.6</text>
+<text x="836.8" y="319.0" class="ink2" font-size="11" text-anchor="middle">raw XML</text>
+<text x="16" y="366" class="ink" font-size="14" font-weight="600">Claude Haiku 5.5</text>
+<text x="16.0" y="390.0" class="ink2" font-size="12">cost per run (USD, API rates)</text>
+<line x1="62.0" x2="297.3" y1="586.0" y2="586.0" class="axis" stroke-width="1"/>
+<text x="56.0" y="590.0" class="ink2" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">0</text>
+<line x1="62.0" x2="297.3" y1="543.5" y2="543.5" class="grid" stroke-width="1"/>
+<text x="56.0" y="547.5" class="ink2" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">$0.02</text>
+<line x1="62.0" x2="297.3" y1="501.0" y2="501.0" class="grid" stroke-width="1"/>
+<text x="56.0" y="505.0" class="ink2" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">$0.04</text>
+<line x1="62.0" x2="297.3" y1="458.5" y2="458.5" class="grid" stroke-width="1"/>
+<text x="56.0" y="462.5" class="ink2" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">$0.06</text>
+<line x1="62.0" x2="297.3" y1="416.0" y2="416.0" class="grid" stroke-width="1"/>
+<text x="56.0" y="420.0" class="ink2" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">$0.08</text>
+<path d="M89.2,586.0 V540.9 Q89.2,536.9 93.2,536.9 H109.2 Q113.2,536.9 113.2,540.9 V586.0 Z" class="ink"><title>pikslide: mean $0.023</title></path>
+<text x="101.2" y="530.9" class="ink" font-size="12" text-anchor="middle">$0.023</text>
+<text x="101.2" y="603.0" class="ink2" font-size="11" text-anchor="middle">pikslide</text>
+<path d="M167.7,586.0 V508.8 Q167.7,504.8 171.7,504.8 H187.7 Q191.7,504.8 191.7,508.8 V586.0 Z" class="ink"><title>python-pptx: mean $0.038</title></path>
+<text x="179.7" y="498.8" class="ink" font-size="12" text-anchor="middle">$0.038</text>
+<text x="179.7" y="603.0" class="ink2" font-size="11" text-anchor="middle">python-pptx</text>
+<path d="M246.1,586.0 V450.7 Q246.1,446.7 250.1,446.7 H266.1 Q270.1,446.7 270.1,450.7 V586.0 Z" class="ink"><title>raw XML: mean $0.066</title></path>
+<text x="258.1" y="440.7" class="ink" font-size="12" text-anchor="middle">$0.066</text>
+<text x="258.1" y="603.0" class="ink2" font-size="11" text-anchor="middle">raw XML</text>
+<text x="305.3" y="390.0" class="ink2" font-size="12">output tokens per run</text>
+<line x1="351.3" x2="586.7" y1="586.0" y2="586.0" class="axis" stroke-width="1"/>
+<text x="345.3" y="590.0" class="ink2" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">0</text>
+<line x1="351.3" x2="586.7" y1="543.5" y2="543.5" class="grid" stroke-width="1"/>
+<text x="345.3" y="547.5" class="ink2" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">25K</text>
+<line x1="351.3" x2="586.7" y1="501.0" y2="501.0" class="grid" stroke-width="1"/>
+<text x="345.3" y="505.0" class="ink2" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">50K</text>
+<line x1="351.3" x2="586.7" y1="458.5" y2="458.5" class="grid" stroke-width="1"/>
+<text x="345.3" y="462.5" class="ink2" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">75K</text>
+<line x1="351.3" x2="586.7" y1="416.0" y2="416.0" class="grid" stroke-width="1"/>
+<text x="345.3" y="420.0" class="ink2" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">100K</text>
+<path d="M378.6,586.0 V547.1 Q378.6,543.1 382.6,543.1 H398.6 Q402.6,543.1 402.6,547.1 V586.0 Z" class="ink"><title>pikslide: mean 25,209</title></path>
+<text x="390.6" y="537.1" class="ink" font-size="12" text-anchor="middle">25,209</text>
+<text x="390.6" y="603.0" class="ink2" font-size="11" text-anchor="middle">pikslide</text>
+<path d="M457.0,586.0 V510.6 Q457.0,506.6 461.0,506.6 H477.0 Q481.0,506.6 481.0,510.6 V586.0 Z" class="ink"><title>python-pptx: mean 46,706</title></path>
+<text x="469.0" y="500.6" class="ink" font-size="12" text-anchor="middle">46,706</text>
+<text x="469.0" y="603.0" class="ink2" font-size="11" text-anchor="middle">python-pptx</text>
+<path d="M535.4,586.0 V457.7 Q535.4,453.7 539.4,453.7 H555.4 Q559.4,453.7 559.4,457.7 V586.0 Z" class="ink"><title>raw XML: mean 77,828</title></path>
+<text x="547.4" y="447.7" class="ink" font-size="12" text-anchor="middle">77,828</text>
+<text x="547.4" y="603.0" class="ink2" font-size="11" text-anchor="middle">raw XML</text>
+<text x="594.7" y="390.0" class="ink2" font-size="12">minutes per run</text>
+<line x1="640.7" x2="876.0" y1="586.0" y2="586.0" class="axis" stroke-width="1"/>
+<text x="634.7" y="590.0" class="ink2" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">0</text>
+<line x1="640.7" x2="876.0" y1="529.3" y2="529.3" class="grid" stroke-width="1"/>
+<text x="634.7" y="533.3" class="ink2" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">2</text>
+<line x1="640.7" x2="876.0" y1="472.7" y2="472.7" class="grid" stroke-width="1"/>
+<text x="634.7" y="476.7" class="ink2" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">4</text>
+<line x1="640.7" x2="876.0" y1="416.0" y2="416.0" class="grid" stroke-width="1"/>
+<text x="634.7" y="420.0" class="ink2" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">6</text>
+<path d="M667.9,586.0 V529.2 Q667.9,525.2 671.9,525.2 H687.9 Q691.9,525.2 691.9,529.2 V586.0 Z" class="ink"><title>pikslide: mean 2.1</title></path>
+<text x="679.9" y="519.2" class="ink" font-size="12" text-anchor="middle">2.1</text>
+<text x="679.9" y="603.0" class="ink2" font-size="11" text-anchor="middle">pikslide</text>
+<path d="M746.3,586.0 V485.6 Q746.3,481.6 750.3,481.6 H766.3 Q770.3,481.6 770.3,485.6 V586.0 Z" class="ink"><title>python-pptx: mean 3.7</title></path>
+<text x="758.3" y="475.6" class="ink" font-size="12" text-anchor="middle">3.7</text>
+<text x="758.3" y="603.0" class="ink2" font-size="11" text-anchor="middle">python-pptx</text>
+<path d="M824.8,586.0 V445.9 Q824.8,441.9 828.8,441.9 H844.8 Q848.8,441.9 848.8,445.9 V586.0 Z" class="ink"><title>raw XML: mean 5.1</title></path>
+<text x="836.8" y="435.9" class="ink" font-size="12" text-anchor="middle">5.1</text>
+<text x="836.8" y="603.0" class="ink2" font-size="11" text-anchor="middle">raw XML</text>
+</svg>

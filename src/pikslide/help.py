@@ -1485,16 +1485,16 @@ _LISTS = {
     "attributes": "the attributes objects take",
     "flags": "the string attributes",
     "colors": "color names and theme colors",
-    "shapes": "PowerPoint preset shapes, for `shape NAME`, and what each looks like",
+    "shapes": "PowerPoint's preset shapes, for `shape NAME`, and what each looks like",
     "variables": "the built-in variables and their defaults",
     "prelude": "the prelude itself: every built-in definition",
     "figures": 'macros for cycles, chevrons, pyramids, funnels, Venn diagrams, a matrix, hubs: include "figures.pik"',
     "dfd": 'macros for a data flow diagram\'s processes, data stores and external entities, and its recipe',
     "recipes": "a whole diagram of each kind, to copy and adapt: flowchart, architecture, dfd",
 }
-_PAGES = {"intro": "start here: the language in one page, with an example",
+_PAGES = {"intro": "start here: the language in one page",
             "template": "drawing on a --template's slide: layout, content area, settings file",
-            "llm": "all it takes to write a diagram, in one text: for an LLM to read once"}
+            "llm": "the language in one text, for an LLM to read once"}
 _ALIASES = {"colours": "colors", "keyword": "keywords", "class": "classes", "attribute": "attributes",
             "recipe": "recipes", "cookbook": "recipes",
             "text-flags": "flags", "variable": "variables", "vars": "variables", "presets": "shapes",
@@ -1511,8 +1511,7 @@ def topics_text(style: _Style | None = None) -> str:
     rows = [(k, v) for k, v in _PAGES.items()] + [(k, v) for k, v in _LISTS.items()]
     return (style.bold("Help topics") + "  (pikslide --help TOPIC)\n\n"
             + "\n".join(f"  {k:<12}{v}" for k, v in rows)
-            + "\n\n  and any keyword, built-in variable, color or preset shape, e.g. box, arrow, chop, fill,"
-            "\n  ljust, boxwid, accent1, cyan, callout1\n")
+            + "\n\n  and any keyword, variable, color or preset shape: box, chop, boxwid, accent1, callout1, ...\n")
 
 
 def render(topic: str, style: _Style) -> str | None:

@@ -25,6 +25,7 @@ python3 bench/run.py --check-isolation    # one short run: what a run is given
 python3 bench/run.py --runs 1             # fizzbuzz: one run of each model and method
 python3 bench/run.py                      # the other four of each
 python3 bench/summarize.py > summary.md   # the tables, from each run's run.json
+python3 bench/chart.py                    # report.svg, report.md's chart, from the same
 python3 bench/check.py                    # each fizzbuzz deck against the task
 ```
 

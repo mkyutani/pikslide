@@ -32,7 +32,8 @@ def read_run(path: Path) -> dict:
 
 def fmt(key: str, x: float) -> str:
     if key == "cost":
-        return f"{x:.2f}"
+        # a light model's runs cost cents
+        return f"{x:.3f}" if x < 0.1 else f"{x:.2f}"
     if key in ("turns", "renders", "minutes"):
         return f"{x:.1f}"
     return f"{x:,.0f}"

@@ -374,4 +374,4 @@ def test_the_help_names_both():
     from pikslide.help import llm_text
 
     text = llm_text()
-    assert "LINK — " in text and "HREF — " in text
+    assert '\nlink "TARGET": ' in text and '\n"string" href "TARGET": ' in text

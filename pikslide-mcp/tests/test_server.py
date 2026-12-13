@@ -33,7 +33,7 @@ def test_the_tools_are_named_in_the_commands_words(tmp_path):
 
 def test_help_is_the_commands(tmp_path):
     result = call(tmp_path, "help", {})
-    assert result.content[0].text.startswith("PIKSLIDE ")  # topic llm
+    assert result.content[0].text.startswith("pikslide ") and "\nKEYWORDS\n" in result.content[0].text  # topic llm
     assert call(tmp_path, "help", {"topic": "box"}).content[0].text.startswith("BOX — ")
     unknown = call(tmp_path, "help", {"topic": "nosuch"})
     assert unknown.is_error and "no help on 'nosuch'" in unknown.content[0].text

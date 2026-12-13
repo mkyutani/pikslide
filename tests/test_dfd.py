@@ -111,9 +111,9 @@ def test_each_has_help():
         assert page.startswith(entry.names[0].upper() + " — ") and "EXAMPLE" in page
     assert "dfdstorewid 1.5" in listing
     assert "dfd" in render("help", style) and "dfd.pik" in render("include", style)
+    # --help llm points to them, --help dfd giving their names and arguments
     llm = llm_text()
-    assert 'include "dfd.pik"' in llm and "--help dfd" in llm
-    assert all(name in llm for name in CALLS)
+    assert "dfd.pik" in llm and "--help dfd" in llm
 
 
 @pytest.mark.parametrize("entry", dfd_entries(), ids=lambda e: e.names[0])

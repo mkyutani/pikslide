@@ -15,7 +15,8 @@ add nothing a run reads: its first turn is as long without them.
 A run's prompt, its statistics (run.json) and what it made -- its
 program, if it has one, and the deck -- land in
 bench/results/TASK/MODEL/METHOD/NN/; what Claude Code printed is read
-for the statistics and not kept. A run already there is skipped, so a
+for the statistics, and kept as stream.jsonl in the run's working
+directory, under $BENCH_RUNS, not in the results. A run already there is skipped, so a
 stopped benchmark picks up where it left off, and `--runs 1` then the
 default makes one round first and the other four later. A run already
 there that another one couldn't be compared with -- made from another
@@ -56,7 +57,8 @@ METHOD_DISALLOWED = {
 # What a run keeps of what it made: its program, if it has one, and the deck.
 KEPT = {"pikslide": ["{name}.pik", "{name}.pptx"], "python-pptx": ["make_slide.py", "{name}.pptx"],
         "raw-xml": ["{name}.pptx"]}
-PROGRAM = re.compile(r"(^|[\s;&|(])(python3?|node|perl|ruby|uv)\b")
+# a program run as a command, not a word in one (`which python3`)
+PROGRAM = re.compile(r"(^|[;&|(])\s*(python3?|node|perl|ruby|uv)\b", re.M)
 RENDER = re.compile(r"render-png|--png")
 # what render-png (stopping) and pikslide --png (drawing it itself) say
 # when PowerPoint didn't render
@@ -196,6 +198,7 @@ def run_one(task: str, model: str, method: str, n: int, args: argparse.Namespace
         shutil.rmtree(partial)
         sys.exit(f"{name}: API error {result['api_error_status']}: {result.get('result')}")
 
+    (work / "stream.jsonl").write_text(stream, encoding="utf-8")
     stats = measure(stream, method)
     for kept in KEPT[method]:
         if (work / kept.format(name=task)).exists():
@@ -208,7 +211,9 @@ def run_one(task: str, model: str, method: str, n: int, args: argparse.Namespace
     (partial / "run.json").write_text(json.dumps(run, indent=2) + "\n", encoding="utf-8")
     partial.rename(out)
     print(f"{time.strftime('%H:%M:%S')} {name} done in {seconds / 60:.1f} min"
-          f"{' (timed out)' if timed_out else ''}", flush=True)
+          f"{' (timed out)' if timed_out else ''}: {'finished' if finished else 'NOT finished'}, "
+          f"${stats['cost_usd']:.3f}, {stats['output_tokens']:,} output tokens, {stats['turns']} turns, "
+          f"{stats['renders']} renders" + "".join(f"; {flag}" for flag in stats["flags"]), flush=True)
 
 
 def check_isolation(home: Path) -> None:

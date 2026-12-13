@@ -1,0 +1,51 @@
+# FizzBuzz: for i from 1 to 100, print FizzBuzz / Fizz / Buzz / i
+
+lineht = 0.3in
+pw = 2.6in          # parallelogram width
+ph = 0.45in         # parallelogram height
+pin = pw / 10       # slanted sides start this far in from the box's w and e
+dw = 2.1in          # diamond width
+dh = 0.6in          # diamond height
+bw = 1.2in          # rectangle width
+bh = 0.5in          # rectangle height
+
+# Main column, top to bottom
+down
+Start: oval "Start" wid 1.1in ht 0.45in
+arrow
+Init: box "i = 1" wid bw ht bh
+arrow
+Cond: diamond "i <= 100" wid dw ht dh
+arrow "yes" ljust
+Fb: diamond "i % 15 == 0" wid dw ht dh
+arrow "no" ljust
+Fz: diamond "i % 3 == 0" wid dw ht dh
+arrow "no" ljust
+Fu: diamond "i % 5 == 0" wid dw ht dh
+arrow "no" ljust
+Pi: shape flowChartInputOutput "print i" wid pw ht ph
+arrow
+Inc: box "i = i + 1" wid bw ht bh
+
+# Not in range: out to the right
+End: oval "End" wid 1.1in ht 0.45in with .w at (Cond.e.x + 0.6in, Cond.y)
+arrow "no" above from Cond.e to End.w
+
+# The three prints, in a second column beside their diamonds
+p2x = Fb.e.x + 0.7in + pw / 2
+rightx = p2x + pw / 2 + 0.35in
+Pfb: shape flowChartInputOutput "print \"FizzBuzz\"" wid pw ht ph at (p2x, Fb.y)
+Pfz: shape flowChartInputOutput "print \"Fizz\"" wid pw ht ph at (p2x, Fz.y)
+Pbz: shape flowChartInputOutput "print \"Buzz\"" wid pw ht ph at (p2x, Fu.y)
+arrow "yes" above from Fb.e to Pfb.w + (pin, 0)
+arrow "yes" above from Fz.e to Pfz.w + (pin, 0)
+arrow "yes" above from Fu.e to Pbz.w + (pin, 0)
+
+# The prints join into one line down the right side, into i = i + 1
+arrow from Pfb.e - (pin, 0) to (rightx, Pfb.y) then to (rightx, Inc.y) then to Inc.e
+line from Pfz.e - (pin, 0) to (rightx, Pfz.y)
+line from Pbz.e - (pin, 0) to (rightx, Pbz.y)
+
+# Loop back round the left, into i <= 100
+leftx = Pi.w.x - 0.3in
+arrow from Inc.w to (leftx, Inc.y) then to (leftx, Cond.y) then to Cond.w

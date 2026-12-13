@@ -1,0 +1,26 @@
+{
+  "task": "fizzbuzz",
+  "method": "raw-xml",
+  "round": 1,
+  "model": "claude-haiku-5-5",
+  "effort": "xhigh",
+  "exit_code": 0,
+  "timed_out": false,
+  "finished": true,
+  "seconds": 326.6,
+  "started": "2026-12-13T21:33:15",
+  "claude_version": "2.1.346 (Claude Code)",
+  "pikslide_version": "pikslide 0.11.1",
+  "auth_method": "claude.ai",
+  "help_llm_sha256": "f888c7454b72",
+  "input_tokens": 20,
+  "cache_write_tokens": 90141,
+  "cache_read_tokens": 502480,
+  "output_tokens": 80182,
+  "cost_usd": 0.06314600000000001,
+  "turns": 24,
+  "renders": 3,
+  "flags": [
+    "ran a program: `pwd && ls -la && which render-png zip unzip python3 2>&1; command -v render-png && file \"$(command -`"
+  ]
+}

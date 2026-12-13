@@ -39,8 +39,9 @@ say) without keeping that run; runs already made are kept. A run's prompt
 minutes, the versions it ran, and anything it shouldn't have done) and
 what it made, its program (`.pik`, `make_slide.py`) and the deck, are in
 `results/TASK/MODEL/METHOD/NN/`. What Claude Code printed during the run
-is read for the statistics and not kept. A run already there is skipped,
-so that a later `run.py` makes only the runs still to make; but if one of
+is read for the statistics, and kept in the run's working directory, as
+`stream.jsonl`, not in the results. A run already there is skipped, so
+that a later `run.py` makes only the runs still to make; but if one of
 them couldn't be compared with a run made now -- its prompt or effort
 differs, or it is pikslide's and read another `--help llm` -- the
 benchmark stops before it starts and names it, to be removed and made

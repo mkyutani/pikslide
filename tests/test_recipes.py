@@ -52,7 +52,7 @@ def test_they_are_listed_and_named():
     assert render("recipe", STYLE) == render("cookbook", STYLE) == listing
     assert "recipes" in render("help", STYLE)
     llm = llm_text()
-    assert "--help recipes" in llm and all(f"--help {name}" in llm for name in RECIPES)
+    assert all(f"--help {name}" in llm for name in RECIPES)
 
 
 def test_the_flowchart_is_not_the_benchmarks_answer():

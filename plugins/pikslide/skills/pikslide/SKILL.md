@@ -28,7 +28,8 @@ Otherwise run the `pikslide` command:
 
 1. Read the language reference once: `pikslide --help llm` (the `help`
    tool, topic `llm`). It is all it takes to write a diagram; don't
-   guess the syntax from other diagram languages. For a flowchart, a
+   write from pikchr, pic or another diagram language, which pikslide's
+   differs from. For a flowchart, a
    system architecture or a data flow diagram, read its recipe too
    before drawing it: `pikslide --help flowchart` (`architecture`,
    `dfd`), a whole diagram of that kind, to copy and adapt.

@@ -123,18 +123,44 @@ def test_cli_help_topic(monkeypatch, capsys):
     assert capsys.readouterr().out.startswith("CHOP")
 
 
-def test_llm_holds_every_entry_and_shape_once():
+def test_llm_holds_every_entry_once_a_line():
     text = render("llm", PLAIN)
+    lines = text.split("\n")
+    keywords = lines[lines.index("KEYWORDS") + 1:]
+    from pikslide.help import _LLM_COVERED
+
     for entry in ENTRIES:
-        assert f"\n{entry.names[0].upper()} — {entry.summary}\n" in text
-    assert all(name in text for name in PRESET_NAMES.values())
-    # the classes' shared ATTRIBUTES once, the rest pointing to them
-    assert text.count('text  "string" [flag ...] ...  ljust  rjust (lines of text') == 1
-    assert text.count('text  "string" [flag ...] ...  ljust  rjust  aligned (labels') == 1
-    assert "\nattributes: as BOX\n" in text and "\nattributes: as LINE\n" in text
-    # the CSS names and the template page are one line each, pointing to their help
-    assert text.count("Named colors") == 1 and f"all {len(_css_colors())} CSS color names" in text
-    assert "aliceblue" not in text and "pikslide --help template" in text
+        if entry.names[0] in _LLM_COVERED:  # left out, another entry giving it
+            cover = _LLM_COVERED[entry.names[0]]
+            covers = [line for line in keywords if line.startswith((f"{cover}:", f"{cover} ", f"[Label:] {cover} "))]
+            assert len(covers) == 1 and f" {entry.names[0]} " in covers[0]
+            continue
+        # its synopsis, or a class's name where that is just `[Label:] CLASS [attribute ...]`
+        head = (entry.names[0] if entry.synopsis == (f"[Label:] {entry.names[0]} [attribute ...]",)
+                else " | ".join(entry.synopsis) or entry.names[0])
+        assert sum(line.startswith(f"{head}:") or line.startswith(f"{head} (also ") for line in keywords) == 1
+        from pikslide.help import _LLM_SUMMARY_LEFT_OUT
+
+        assert (entry.summary in text or entry.summary in (f"a {entry.names[0]}", f"an {entry.names[0]}")
+                or entry.names[0] in _LLM_SUMMARY_LEFT_OUT)
+    assert "[Label:] box [attribute ...]" not in text
+    assert '\n[Label:] image "PATH" [attribute ...]: ' in text
+    # the classes' shared ATTRIBUTES once, under the first, naming the others
+    assert text.count('text: "string" [flag ...] ..., ljust, rjust;') == 1
+    assert text.count('text: "string" [flag ...] ..., ljust, rjust, aligned;') == 1
+    assert "--help flags" not in text and "--help arrowheads" not in text
+    assert "Attributes (also circle, ellipse, " in text and "Attributes (also arrow, spline, " in text
+    # each example on its line, its statements joined by `;`, as a program
+    # may be (include's reads a file that isn't there)
+    for entry in ENTRIES:
+        if entry.example and entry.names[0] != "include":
+            parse("; ".join(entry.example.splitlines()))
+    # no blank lines, and the CSS names and the template page pointing to their help
+    assert "\n\n" not in text
+    assert "CSS color names" in text
+    assert "aliceblue" not in text
+    # nor what plain --help, read before it, says: the usage, the options, the topics
+    assert "[--png" not in text and "--help template" not in text and "--help shapes" not in text
     assert "GOING FURTHER" not in text
 
 
@@ -145,7 +171,30 @@ def test_every_description_has_a_terse_one_for_an_llm():
 
     assert set(_LLM_BODIES) == {e.names[0] for e in ENTRIES if e.body}
     text = render("llm", PLAIN)
-    assert all(f"\n{body}\n" in text for body in _LLM_BODIES.values())
+    assert all(f" {body} " in text or f" {body}\n" in text for body in _LLM_BODIES.values() if body)
+
+
+def test_llm_names_the_presets_as_st_shapetype_but_its_lines():
+    # ECMA-376's ST_ShapeType has 187 names: the presets are all but the
+    # lines (_NON_PRESETS), which --help llm names instead of the presets.
+    from pikslide.help import _NON_PRESETS
+
+    assert not {name.lower() for name in _NON_PRESETS} & set(PRESET_NAMES)
+    assert len(PRESET_NAMES) + len(_NON_PRESETS) == 187
+    text = render("llm", PLAIN)
+    assert "ST_ShapeType" in text
+    assert "wedgeRoundRectCallout" not in text
+
+
+def test_llm_gives_every_variable_its_value():
+    from pikslide.help import prelude_values
+
+    text = render("llm", PLAIN)
+    from pikslide.help import _LLM_VARIABLES_LEFT_OUT
+
+    assert all(f"{name} = {value}" in text for name, value in prelude_values().items()
+               if name in _VARIABLE_DOCS and name not in _LLM_VARIABLES_LEFT_OUT)
+    assert not any(f"{name} = " in text for name in _LLM_VARIABLES_LEFT_OUT)
 
 
 def test_llm_fits_in_one_command_output():

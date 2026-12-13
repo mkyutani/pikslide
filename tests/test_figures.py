@@ -91,7 +91,7 @@ def test_each_has_help():
             page = render(name, style)
             assert page.startswith(entry.names[0].upper() + " — ") and "EXAMPLE" in page
     assert "--help figures" in render("include", style)
-    assert 'include "figures.pik"' in llm_text()
+    assert "figures.pik" in llm_text() and "--help figures" in llm_text()
 
 
 @pytest.mark.parametrize("entry", figure_entries(), ids=lambda e: e.names[0])

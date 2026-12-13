@@ -1165,97 +1165,85 @@ SEE ALSO
 # ---------------------------------------------------------------------------
 
 # The entries' descriptions as --help llm gives them: terse, for an LLM
-# rather than a person, each saying all its entry's does (a test holds
-# every entry with a description to one here).
+# rather than a person, each saying all its entry's does but what its
+# synopsis and summary say (none where they say it all), a test holding
+# every entry with a description to one here.
 _LLM_BODIES = {
-    "box": "Rectangle; radius rounds corners.",
-    "circle": "Circle; width, height, radius, diameter D all keep it round.",
-    "ellipse": "Ellipse.",
-    "oval": "Box with half-circle ends: corner radius half its shorter side (radius: an error).",
-    "diamond": "Square on its point.",
-    "cylinder": "Cylinder; radius = end depth.",
-    "file": "Page, top-right corner folded down; radius = fold size.",
-    "dot": "Small filled circle, e.g. to mark a point.",
-    "text": "No fill, no outline, sized by its strings. A statement starting with a string is a text too: "
-            '`"hello" at (1, 1)`.',
-    "shape": "One of PowerPoint's ~180 presets (chevron, roundRect, wedgeRectCallout, ...), case-insensitive. "
-             "Like a box (default size, attributes, edges of its bounding box). Text goes in the preset's text "
-             "area, often < box (diamond: middle half); fit and the overflow warning follow it. --help shapes "
-             "lists all; --help NAME: one, and its handles.",
-    "image": "Picture; PATH relative to the source file. Width or height given → other follows aspect ratio; "
-             "neither → fits in boxwid × boxht. SVG needs rsvg-convert on PATH (PNG fallback).",
+    "box": "Radius rounds corners.",
+    "circle": "Width, height, radius, diameter D all keep it round.",
+    "ellipse": "",
+    "oval": "Corner radius half its shorter side (radius: an error).",
+    "diamond": "",
+    "cylinder": "Radius = end depth.",
+    "file": "Top-right corner folded down; radius = fold size.",
+    "dot": "",
+    "text": 'No fill, sized by its strings. A statement starting with a string is a text: `"hello" at (1, 1)`.',
+    "shape": "PRESET case-insensitive (PRESET SHAPES). Like a box: default size, attributes, edges of its "
+             "bounding box. Text goes in the preset's text area, often < box (diamond: middle half); fit and the "
+             "overflow warning follow it.",
+    "image": "PATH relative to the file. One of width, height → aspect kept; neither → fits boxwid × boxht. "
+             "SVG needs rsvg-convert (PNG fallback).",
     "block": "Statements inside laid out on their own; block placed as one object, their bounding box. Inner "
              "names via its label (Outer.Inner). Draws nothing itself.",
-    "line": "From the previous object's exit, in the current direction, unless its path says otherwise. "
-            "Strings at the middle of its bounding box: a bent line's on no segment, so label a straight "
-            "`line`, then `arrow` on from its end.",
-    "arrow": "Line, head at end (->); <- / <-> move heads; start/end set their kinds.",
-    "spline": "Smooth curve through each point of its path, as PowerPoint's Curve; points editable. Two points "
-              "= straight.",
+    "line": "Strings at its bounding box's middle: a bent line's on no segment, so label a straight `line`, "
+            "then `arrow` on from its end.",
+    "arrow": "<- / <-> move heads; start/end set their kinds.",
+    "spline": "Two points = straight.",
     "arc": "Turns left, right with cw; next object goes the way it turned.",
-    "move": "Invisible line: moves where the next object goes.",
-    "width": "Width in inches; N% = percent of current.",
-    "height": "Height in inches; N% = percent of current.",
-    "radius": "Circle's/arc's radius; box's (file's) corner radius; cylinder's end depth.",
-    "stroke": "Line/outline look: color first (optional), then thickness, thick, thin, dashed, dotted, solid, "
-              "invis, these only after stroke. Error on an object drawing no line (text, image, move, block). "
-              "As a variable: default line color.",
-    "thickness": "Stroke width, inches (a stroke attribute). As a variable: default.",
-    "invis": "Hides line/outline (text still shows).",
-    "dashed": "Dashes of given length (default dashwid).",
-    "dotted": "Dots spaced by given length (default dashwid).",
-    "fill": "Fills interior; a line only with close, else error. As a variable: default.",
-    "color": "String attribute: colors only the string before it. As a variable: default text color. "
-             "Line/outline color: stroke.",
-    "href": "String attribute: the string before it links to TARGET; underlined, in the theme's hyperlink color "
-            "(hlink), or its own color if given. TARGET: URL (https://, mailto:), file path from the deck, #next "
-            "#previous #first #last (slide show), #3 (slide 3; the deck pikslide writes has one slide: else left "
-            "out, a warning). Whole object: link.",
-    "link": "Object attribute: the object links to TARGET in a slide show, looks no different. Line: its labels "
-            "too; block: each object in it without its own. Error on move, string-less text. TARGET as href. One "
-            "string: href.",
-    "theme": "Deck's theme color, kept linked: recolors with the template. SLOT = OOXML scheme color (accent1-6, "
-             "tx1, tx2, bg1, bg2, hlink, folHlink, ...); usual ones are also variables (accent1, text1, ...).",
-    "lighter": "Tint (lighter) / shade (darker), as PowerPoint's theme color variants.",
-    "none": "No color: no fill, or no stroke.",
-    "above": "String attribute: string above (below) object's center or the line, stacking with others there. "
-             "In a position: that far above (below) a point.",
-    "aligned": "Line's attribute, all labels: each turned to the line's direction, never upside down; above/below "
-               "on either side of the line, ljust/rjust from its ends along it. Only a line, arrow or move of one "
-               "segment.",
-    "ljust": "Object attribute, all strings: aligned on left (right) edges, margin in from a closed shape's "
-             "left (right) side or a line's left (right) end. On a text, at P = its left (right) edge at P. Not "
-             "both.",
-    "center": "String attribute: centered, on the center line. As an edge: object's center (.c).",
-    "small": "The three text sizes (big = large); last on a string wins. As variables: the sizes, in points.",
-    "from": "Where a line starts and (another segment) ends. An object (to B) = its center; with chop, its "
-            "edge facing the line.",
+    "move": "",
+    "width": "Inches; N% = percent of current.",
+    "height": "Inches; N% = percent of current.",
+    "radius": "A file's fold size; a cylinder's end depth.",
+    "stroke": "Color first (optional), then thickness, thick, thin, dashed, dotted, solid, invis, these only "
+              "after stroke. Error on an object drawing no line (text, image, move, block).",
+    "thickness": "Inches, after stroke.",
+    "invis": "Text still shows.",
+    "dashed": "Default dash length dashwid.",
+    "dotted": "Default spacing dashwid.",
+    "fill": "A line only with close, else an error.",
+    "color": "Colors only the string before it. Line/outline color: stroke.",
+    "href": "The string before it. TARGET: URL (https://, mailto:), file path from the deck, #next #previous "
+            "#first #last (slide show), #3 (slide 3; the deck has one slide: else left out, a warning). Whole "
+            "object: link.",
+    "link": "Looks no different. Line: its labels too; block: each object in it without its own. Error on move, "
+            "string-less text. TARGET as href. One string: href.",
+    "theme": "SLOT = OOXML scheme color (accent1-6, tx1, tx2, bg1, bg2, hlink, folHlink, ...); usual ones are "
+             "variables too (COLORS).",
+    "lighter": "",
+    "none": "",
+    "above": "String attribute, stacking with others there. N above P: a position that far above P.",
+    "aligned": "All labels, never upside down; above/below on either side of the line, ljust/rjust from its "
+               "ends along it. Only a line, arrow or move of one segment.",
+    "ljust": "Object attribute, all strings: margin in from a closed shape's side or a line's end. On a text, "
+             "at P = that edge at P. Not both.",
+    "center": "String attribute: on the center line. As an edge: .c.",
+    "small": "big = large; last on a string wins.",
+    "from": "Each to ends a segment. An object = its center; with chop, its edge facing the line.",
     "up": "Alone: changes current direction (objects chain edge to edge). On a line: moves its path that way. "
           "In a position: N left of P = N inches left of P.",
-    "chop": "Ends a line at its from/to object, not center: circle, ellipse where it crosses the outline; "
-            "else at the compass point facing it (.ne, ...), maybe off the outline (attach to end on it).",
-    "attach": "Line → connector; ends follow objects when moved. End attaches at a site (box .n .e .s .w; "
+    "chop": "Circle, ellipse: where the line crosses the outline; else the compass point facing it (.ne, ...), "
+            "maybe off the outline (attach ends on it).",
+    "attach": "Line → connector, its ends following its objects. End attaches at a site (box .n .e .s .w; "
               "circle's 8 compass points) of its from/to object, else the one there; can't → warning. path "
-              "elbow: right angles, as PowerPoint; path curved: curves along that route.",
-    "arrowheads": "Head at that end, whatever ->, <-, <-> say. open = V; diamond, oval centered on the end. "
-                  "Grows with line thickness; small/large shrink/enlarge.",
+              "elbow: right angles; path curved: curves along that route.",
+    "arrowheads": "Whatever ->, <-, <-> say. open = V; diamond, oval centered on the end. Grows with line "
+                  "thickness; small/large shrink/enlarge.",
     "vertical": "Each string a column, first on the right; East Asian characters upright, others turned.",
-    "group": "Its objects move together in PowerPoint.",
-    "same": "Copies size and style from the previous object of the same class, or the one named.",
-    "fit": "Size to text (deck's fonts) + margin each side, vmargin top/bottom. Text area < box (circle, "
-           "diamond, flowChartInputOutput's slanted ends) → made bigger to match.",
+    "group": "",
+    "same": "The previous object of its class, or the one named.",
+    "fit": "Plus margin each side, vmargin top and bottom. Text area < box (circle, diamond, "
+           "flowChartInputOutput's slanted ends) → made bigger to match.",
     "adjust": "shaft.width, head.length (block arrows, homePlate, chevron): length or % of their side. Or the "
               "preset's own names (adj1, ...): 100000 = 1. tip points a callout. --help NAME lists a preset's "
               "handles.",
-    "rotate": "Clockwise about center, or mirrored in its box, as PowerPoint. wid, ht size it unturned; edges "
+    "rotate": "Clockwise about center, or mirrored in its box. wid, ht size it unturned; edges "
               "and A.wid, A.ht as drawn.",
-    "edges": "Bounding-box compass points: n ne e se s sw w nw (north, east, ...; top = t = n, bottom = bot = "
-             "s), c (center). A line also: start, end. n..nw, north..west, c, t, bot: points only after a dot, "
+    "edges": "Bounding-box compass points: n ne e se s sw w nw (north, east, south, west; top = t = n, bottom = "
+             "bot = s), c (center). A line also: start, end. n..nw, north..west, c, t, bot: points only after a dot, "
              "before of, after with, after a go/then amount; else ordinary names (w = 0.5; A.w + (w, 0)).",
     "x": "Coordinates only after a dot; else ordinary names: x = A.x.",
-    "of": "Point fraction F of the way from P to Q (0.5 = middle).",
-    "first": "Nth (1st, 2nd, ...; first) object of a class, from the start, or from the end with last. "
-             "previous = object just before.",
+    "of": "0.5 = middle.",
+    "first": "From the start, or from the end with last; previous = the object just before.",
     "functions": "cos, sin take degrees; atan2 gives them: angle from (0, 0) to (X, Y), -180 to 180, "
                  "counterclockwise from right. A line's: atan2(B.y - A.y, B.x - A.x).",
     "define": "Macro; $1..$9 in BODY = arguments. Name: lowercase first, not an existing variable. An "
@@ -1265,125 +1253,164 @@ _LLM_BODIES = {
                "or else one pikslide ships: figures.pik, dfd.pik). An included file can't draw.",
 }
 
-# The intro and the opening as --help llm gives them: a line a paragraph,
-# terse; the intro saying all INTRO says, but GOING FURTHER.
+# The opening and the intro as --help llm gives them: terse, a line a
+# paragraph; the intro saying all INTRO says, but GOING FURTHER, the
+# command line, which plain --help says, and its Lines and Colors, which
+# STROKE and COLORS say again; and saying how comments,
+# numbers and expressions are written, which an LLM is not to take from
+# pikchr or pic.
 _LLM_OPENING = (
-    "Write the diagram from this text alone; check it with `pikslide FILE --check`, not by unzipping the "
-    ".pptx. It prints JSON: errors, most naming a `pikslide --help TOPIC`; warnings, each with the objects "
-    "named (overlapping objects, text, lines among them); the slide: left and top edges, wid, ht, "
-    "placeholders (none without --template), nothing else on it; where each object went: x, y, wid, ht as "
-    "A.x, A.y, A.wid, A.ht (and a callout's tip and leader line), or a line's points and labels."
+    "Write the diagram from this text alone. The language is pikslide's own: don't write from what you know of "
+    "pikchr or pic, which it differs from. Check it with --check, not by unzipping the .pptx."
 )
 _LLM_INTRO = f"""\
-INTRO — pikslide in one page
-pikslide draws a diagram written as text into a one-slide PowerPoint deck of native, editable shapes, colored by the deck's theme: pikslide diagram.pik diagram.pptx [--template corp.potx] [--png diagram.png]
-Program = statements, one per line (or ;):
-CLASS [attribute ...]  object: box circle ellipse oval diamond cylinder file dot text line arrow spline arc move, shape NAME, image "PATH", [ ... ] (block)
-Name: CLASS ...  labeled object: refer as Name, Name.e, ...
-right | down | left | up  direction objects chain in
-name = value  variable: boxwid = 1, fill = accent2
-Names: label starts uppercase (Web: box → Web.e); variable lowercase (gap = 0.3 → Web.e + (gap, 0)).
+A program is statements, one per line (or ;): CLASS [attribute ...], an object (box circle ellipse oval diamond cylinder file dot text line arrow spline arc move, shape NAME, image "PATH", [ ... ] a block); Name: CLASS ..., a labeled object (Name, Name.e, ...); right | down | left | up, the direction objects chain in; name = value, a variable (boxwid = 1, fill = accent2). A label starts uppercase (Web: box → Web.e), a variable lowercase (gap = 0.3 → Web.e + (gap, 0)).
+Comments: # or // to the end of the line, /* ... */. A line ending in \\ goes on. Numbers are inches, or carry a unit: 2cm 5mm 9pt 96px 1pc 1in. Expressions: + - * / and parentheses. A variable is set with =, or changed with += -= *= /=.
 Placement: each object follows the previous, edge to edge, in the current direction (initially right); a line starts where the previous object ends. at P / with .EDGE at P place explicitly; from P to Q and then shape a line; chop ends a line at the joined objects' edges. P: edge A.n .ne .e .se .s .sw .w .nw .c, (1, 2), A.e + (0.5, 0), 0.5 below A.s, 1/2<A, B>, a line's A.start, A.end. Sizes, coordinates: A.wid, A.ht, A.rad, P.x, P.y.
 Text: strings = lines of text, in order: box "Title" bold "note" small; "say \\"hi\\"" = a quote, "\\\\" = a backslash. A string attribute (bold, small, above, color C, ...) applies to the string just before it; object attributes (ljust, at, fill, ...) go before, between or after strings. fit sizes the object to its text. A line's strings sit at its middle: above/below a level line; beside an upright one, right with ljust, left with rjust.
-Lines: stroke sets line/outline: box stroke accent2 thick dashed.
-Colors: theme colors follow the deck: accent1..accent6, text1, text2, bg1, bg2, with lighter N% / darker N%; CSS names (steelblue, ...) fixed.
-EXAMPLE
+Example:
 {INTRO_EXAMPLE}"""
 
+# The variables --help llm lists by name and value only: a class's
+# default size, which the name says, and RADIUS what a radius is.
+_LLM_SIZES = {"arcrad", "boxht", "boxrad", "boxwid", "circlerad", "cylht", "cylrad", "cylwid", "diamondht",
+              "diamondwid", "dotrad", "ellipseht", "ellipsewid", "fileht", "filerad", "filewid", "ovalht",
+              "ovalwid"}
+_TEXT_SIZES = ("small", "medium", "large")
+
+# The variables --help llm leaves out, which a diagram has no use for: the
+# text measures when no font is measured, a text's size with no strings,
+# and layout, which only a template's settings file sets. And what it says
+# of some of the others, for writing a diagram.
+_LLM_VARIABLES_LEFT_OUT = {"charht", "charwid", "textht", "textwid", "layout"}
+_LLM_VARIABLE_DOCS = {
+    "margin": "space between text and an object's sides, or a line's ends",
+    "vmargin": "space between text and an object's top and bottom",
+    "primary": "a house color, which a template may repoint",
+    "emphasis": "a house accent color, which a template may repoint",
+}
+
+# The summaries --help llm leaves out, the synopsis or the description
+# saying it, and the examples, the synopsis or the intro's showing it.
+_LLM_SUMMARY_LEFT_OUT = {"width", "height", "thickness", "dashed", "dotted", "fill", "color", "theme", "lighter",
+                         "bold", "x", "dist", "functions", "define", "include"}
+_LLM_EXAMPLE_LEFT_OUT = {"circle", "ellipse", "oval", "diamond", "cylinder", "file", "dot", "move", "width",
+                         "height", "radius", "thickness", "thin", "invis", "dashed", "fill", "theme", "lighter",
+                         "bold", "small", "at", "with", "from", "go", "chop", "cw", "same", "fit", "behind",
+                         "edges", "in", "vertex", "include"}
+
+# The entries --help llm leaves out, another one giving all they say: each
+# to that one.
+_LLM_COVERED = {"diameter": "circle", "alt": "image", "as": "same"}
+
+# The rows of the classes' ATTRIBUTES --help llm leaves out, EDGES and
+# VERTEX giving them.
+_LLM_ROWS_LEFT_OUT = ("edges", "points")
+
+# ECMA-376's ST_ShapeType names (187 of them) that aren't presets here, but
+# lines: --help llm names the presets as all the others.
+_NON_PRESETS = ("line", "straightConnector1", "bentConnector2", "bentConnector3", "bentConnector4",
+                "bentConnector5", "curvedConnector2", "curvedConnector3", "curvedConnector4",
+                "curvedConnector5")
 
 
 def llm_text() -> str:
     """What it takes to write a diagram, in one plain text for an LLM to
-    read once: the intro, every keyword entry, the variables, the theme
-    colors and the preset shapes' names. Laid out for an LLM, not a
-    person: no indentation, no wrapping, no padding, no blank lines but
-    between parts, and a section labeled in a word on its own line
-    (_llm_entry()), so that it is as short as it says what it says. The
-    same whatever the terminal, so a version always prints the same bytes
-    and a prompt holding it can be cached.
+    read once: the intro, every keyword entry, the variables and the theme
+    colors. Laid out for an LLM, not a person: an entry, the variables,
+    the colors a line each (_llm_entry()), no indentation, wrapping,
+    padding or blank lines, so that it is as short as it says what it
+    says. The same whatever the terminal, so a version always prints the
+    same bytes and a prompt holding it can be cached.
 
     It's kept short, since an LLM's every turn after reading it reads it
     again, and under 30,000 characters, which Claude Code returns from a
     command as it is: longer, it saves the output to a file for the LLM to
     read back, with numbered lines, at about a quarter more tokens. Left
-    out, with a line pointing to each: the CSS color names (an LLM knows
-    them), the template page and the shapes' descriptions. And the
-    prelude's source and the lists (summaries of the entries)."""
+    out: the CSS color names and the preset shapes' (ECMA-376's
+    ST_ShapeType, but its lines: _NON_PRESETS), which an LLM knows; what
+    plain --help, which an LLM reads first, says: the command line, the
+    options, the topics (template, shapes, the figures' and DFD macros'
+    names, which their topics give with their arguments); and what a
+    diagram has no use for, or another part says: the prelude's source,
+    the lists (summaries of the entries), pointers to help this text
+    gives, PowerPoint's editing, some variables (_LLM_VARIABLES_LEFT_OUT)
+    and entries (_LLM_COVERED). It tells the LLM not to write from pikchr
+    or pic, and says what it would have taken from them."""
     values = prelude_values()
-    shapes = sorted(PRESET_NAMES.values(), key=str.lower)
     builtin = _builtin_theme_colors()
-    shown: dict[str, str] = {}
+    sharing: dict[str, list[str]] = {}
+    for entry in ENTRIES:
+        for _heading, text in entry.sections:
+            sharing.setdefault(text, []).append(entry.names[0])
+    variables = [
+        "sizes by class (CLASSwid, CLASSht, CLASSrad): "
+        + ", ".join(f"{n} = {values[n]}" for n in _VARIABLE_DOCS if n in _LLM_SIZES),
+        "text sizes: " + ", ".join(f"{n} = {values[n]}" + (" (the default)" if n == "medium" else "")
+                                   for n in _TEXT_SIZES),
+        *(f"{n} = {values[n]} ({re.sub('^default ', '', _LLM_VARIABLE_DOCS.get(n, d))})"
+          for n, d in _VARIABLE_DOCS.items()
+          if n in values and n not in _LLM_SIZES and n not in _TEXT_SIZES and n not in _LLM_VARIABLES_LEFT_OUT),
+    ]
+    colors = []
+    for name, value in _theme_colors().items():
+        slot = value.split('"')[1]
+        colors.append(f"{name}{'' if slot == name else f' ({value})'} 0x{builtin[slot]:06x}")
     return "\n".join([
-        f"PIKSLIDE {version('pikslide')} — the language reference in one text (pikslide --help llm)",
-        _LLM_OPENING,
-        "",
+        f"pikslide {version('pikslide')}. " + _LLM_OPENING,
         _LLM_INTRO,
-        "",
         "KEYWORDS",
-        *(_llm_entry(e, shown) for e in ENTRIES),
-        "",
-        "VARIABLES (NAME = VALUE to change)",
-        *(f"{n} = {values[n]} — {d}" for n, d in _VARIABLE_DOCS.items() if n in values),
-        "",
-        'COLORS (fill C, stroke C, "string" color C)',
-        "Theme colors (follow the deck's theme; RGB as in the built-in Office theme):",
-        *(f"{name} = {value} (0x{builtin[value.split(chr(34))[1]]:06x})" for name, value in _theme_colors().items()),
-        'theme "SLOT": any OOXML scheme color; COLOR lighter N% / darker N% for tints. none, off: no color.',
-        f"Named colors: all {len(_css_colors())} CSS color names (steelblue, tomato, ...); "
-        "pikslide --help colors lists them",
-        "",
-        f"PRESET SHAPES ({len(shapes)}) (shape NAME; pikslide --help NAME describes one)",
-        _SHAPES_NOTE,
-        " ".join(shapes),
-        "",
-        "TEMPLATE",
-        "Drawing on a --template's slide (layout, content area, settings file): pikslide --help template",
-        "",
-        "FIGURES",
-        'Macros for a diagram whose shape is the point, after include "figures.pik": '
-        + ", ".join(_figure_names(e) for e in figure_entries())
-        + ". pikslide --help figures, then --help NAME; look for one before drawing such a shape by hand.",
-        "",
-        "RECIPES",
-        "A whole diagram of each kind, to copy and adapt, its symbols and layout in comments: pikslide --help "
-        "flowchart, --help architecture, --help dfd (--help recipes lists them). Read the one for the kind "
-        "you draw before drawing it.",
-        "",
-        "DATA FLOW DIAGRAMS",
-        'Macros for a DFD\'s parts, after include "dfd.pik": a process, a data store and an external entity, '
-        "DeMarco/Yourdon (dfdprocess, dfdstore, dfdentity) or Gane-Sarson (dfdgsprocess, dfdgsstore, "
-        "dfdentity). pikslide --help dfd, then --help NAME; draw a DFD's parts with them, its flows as arrows.",
+        *(_llm_entry(e, sharing) for e in ENTRIES if e.names[0] not in _LLM_COVERED),
+        "VARIABLES, the defaults (NAME = VALUE to change): " + "; ".join(variables) + ".",
+        'COLORS (fill C, stroke C, "string" color C): theme colors, which follow the deck\'s theme (RGB as in '
+        "the built-in Office theme): " + ", ".join(colors) + "; 0xRRGGBB; CSS color names.",
+        "PRESET SHAPES (shape NAME): every name in ECMA-376's ST_ShapeType (prst) but line and the connectors "
+        "(straightConnector1, bentConnector2..5, curvedConnector2..5), drawn as a line or an arrow, a connector "
+        "with attach. " + _SHAPES_NOTE,
+        "Before drawing a flowchart, an architecture or a data flow diagram, read its recipe: --help flowchart, "
+        "--help architecture, --help dfd (a DFD's parts: dfd.pik). Before drawing a cycle, chevron, pyramid, "
+        "funnel, Venn diagram, matrix or hub by hand, look for its macro: --help figures (figures.pik).",
         "",
     ])
 
 
-def _llm_entry(entry: Entry, shown: dict[str, str]) -> str:
-    """An entry as `--help llm` has it: its heading, then a line each,
-    labeled, for its other names, its synopsis, its description, its
-    sections and its example, its description its terse one
-    (_LLM_BODIES). `shown` is the sections given so far, by
-    their text, each to the entry it was given under: one given before
-    (the classes share their ATTRIBUTES) is just `as BOX`. No DEFAULTS
-    (VARIABLES lists them all), no color list (COLORS) and no SEE ALSO."""
-    out = [f"{entry.names[0].upper()} — {entry.summary}"]
-    if len(entry.names) > 1:
-        out.append(f"also: {', '.join(entry.names[1:])}")
-    if entry.synopsis:
-        out.append(f"syntax: {' | '.join(entry.synopsis)}")
-    if entry.body:
-        out.append(_LLM_BODIES[entry.names[0]])
+def _llm_entry(entry: Entry, sharing: dict[str, list[str]]) -> str:
+    """An entry as `--help llm` has it, on one line: its synopsis (or its
+    name, for a class's that is just `[Label:] CLASS [attribute ...]`, as
+    the intro says), its other names the synopsis and description don't
+    give, its summary (none that is just `a CLASS`, or another part says:
+    _LLM_SUMMARY_LEFT_OUT), its terse description (_LLM_BODIES), its
+    sections, their rows joined, and its example (but _LLM_EXAMPLE_LEFT_OUT),
+    its lines joined by `;`. A section
+    the classes share (`sharing`, the entries with each) is under the
+    first, naming the others. No DEFAULTS (VARIABLES lists them all), no
+    color list (COLORS) and no SEE ALSO."""
+    name = entry.names[0]
+    generic = (f"[Label:] {name} [attribute ...]",)
+    head = " | ".join(entry.synopsis) if entry.synopsis and entry.synopsis != generic else name
+    body = _LLM_BODIES[name] if entry.body else ""
+    said = set(re.findall(r"[A-Za-z_]\w*", f"{head} {body}"))
+    others = ", ".join(n for n in entry.names[1:] if n not in said and not (n in head and not n.isalnum()))
+    left_out = name in _LLM_SUMMARY_LEFT_OUT or re.fullmatch(rf"an? {name}", entry.summary)
+    summary = "" if left_out else f" {entry.summary}."
+    parts = [f"{head}{f' (also {others})' if others else ''}:{summary}"]
+    if body:
+        parts.append(body)
     for heading, text in entry.sections:
-        if text == "{colors}":
+        users = sharing[text]
+        if text == "{colors}" or users[0] != name:
             continue
-        if text in shown:
-            out.append(f"{heading.lower()}: as {shown[text]}")
-            continue
-        shown[text] = entry.names[0].upper()
-        out += [f"{heading.lower()}:", *_llm_rows(text)]
-    if entry.example:
-        first, *rest = entry.example.splitlines()
-        out += [f"e.g. {first}", *rest]
-    return "\n".join(out)
+        also = f" (also {', '.join(users[1:])})" if len(users) > 1 else ""
+        rows = []
+        for row in _llm_rows(text):  # `place  at P  with .EDGE at P` → `place: at P, with .EDGE at P`
+            row = re.sub(r" \([^()]*--help \w+\)$", "", row)  # a pointer to what this text gives
+            group, *items = row.split("  ")
+            if group not in _LLM_ROWS_LEFT_OUT:
+                rows.append(f"{group}: {', '.join(items)}")
+        parts.append(f"{heading.capitalize()}{also}: {'; '.join(rows)}.")
+    if entry.example and name not in _LLM_EXAMPLE_LEFT_OUT:
+        parts.append("e.g. " + "; ".join(entry.example.splitlines()))
+    return " ".join(parts)
 
 
 def _llm_rows(text: str) -> list[str]:
@@ -1400,7 +1427,6 @@ def _llm_rows(text: str) -> list[str]:
         else:
             out.append(row)
     return out
-
 
 
 # ---------------------------------------------------------------------------

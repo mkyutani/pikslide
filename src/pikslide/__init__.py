@@ -78,60 +78,55 @@ def _install_fonts(argv: list[str]) -> int:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pikslide",
-        description="Render a .pik diagram to a new one-slide PowerPoint deck. "
-        "Language reference: pikslide --help TOPIC -- start with `--help intro`, then a "
-        "keyword (`--help box`) or a list (`--help keywords`); topics are listed below. "
-        "An LLM reads `--help llm`, all it takes to write a diagram in one text.",
+        description="Render a .pik diagram to a new one-slide PowerPoint deck. The language is in the help "
+        "topics below.",
         add_help=False,
     )
     parser.add_argument(
         "-h", "--help", nargs="?", metavar="TOPIC",
-        help="show this help, or help on TOPIC: a keyword (box, chop, fill, ...), "
-        "a list (colors, shapes, ...) or a page (intro, template, llm)",
+        help="show this help, or help on TOPIC (below)",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {version('pikslide')}")
     parser.add_argument(
         "--install-font", metavar="SOURCE", nargs="+",
-        help="install the fonts in SOURCE, a font file (.ttf .otf .ttc), a directory or zip of them, or a "
-        "URL of a font or a zip, in your font directory, for `fit` and --renderer direct to use, then exit; "
-        "on Windows and WSL, PowerPoint doesn't see them: install them in Windows for it",
+        help="install the fonts in SOURCE (a .ttf/.otf/.ttc file, a directory or zip of them, or a URL of "
+        "one) in your font directory for `fit` and --renderer direct, then exit; PowerPoint on Windows or WSL "
+        "doesn't see them: install them in Windows too",
     )
-    parser.add_argument("input", help="a .pik source file")
+    parser.add_argument("input", help="the .pik file")
     parser.add_argument(
         "output", nargs="?", default=None,
-        help="output .pptx path, always overwritten; omit entirely (with no --template either) to "
-        "dump the parsed tree instead of writing anything",
+        help="the .pptx to write, overwritten; left out, with no --template, the parsed tree is printed "
+        "instead",
     )
     parser.add_argument(
         "--template", metavar="FILE", default=None,
-        help="make the deck from this .pptx/.potx instead of the built-in Office theme: its theme, its "
-        "slide size, and the diagram in the slide's content area (pikslide --help template)",
+        help="make the deck from this .pptx/.potx, not the built-in Office theme: its theme, its slide "
+        "size, and the diagram in the slide's content area (--help template)",
     )
     parser.add_argument(
         "--settings", metavar="FILE", default=None,
-        help="a template's settings file (pikslide --help template); default: <template name>.theme.pik "
-        "beside it, if any",
+        help="the template's settings file (default: <template name>.theme.pik beside it, if any)",
     )
     parser.add_argument(
         "--layout", metavar="NAME", default=None,
-        help="the --template slide layout to make the new slide from, by its name or its id, overriding "
-        "the settings file's `layout` (pikslide --help template)",
+        help="the --template slide layout for the new slide, by name or id, over the settings file's "
+        "`layout`",
     )
     parser.add_argument(
         "--include-path", metavar="DIR", action="append", default=None,
-        help="an extra directory to search for `include \"path\"` (may be given more than once)",
+        help="another directory for `include` to search (may be given more than once)",
     )
     for fmt in FORMATS:
         parser.add_argument(
             f"--{fmt}", metavar="PATH", nargs="?", const="", default=None,
-            help=f"also render the written deck to a {fmt.upper()} at PATH (default: OUTPUT with its "
-            f"extension changed to .{fmt})",
+            help=f"also render the deck to a {fmt.upper()} at PATH (default: OUTPUT as .{fmt})",
         )
     parser.add_argument(
-        "--renderer", choices=RENDERERS, default="auto",
-        help="what renders --png/--pdf: PowerPoint (via powershell.exe); direct, pikslide itself, close to "
-        "PowerPoint but never showing text overflowing (the warnings and --strict tell that); LibreOffice "
-        "(soffice); or auto, PowerPoint if reachable, else direct (default: auto)",
+        "--renderer", choices=RENDERERS, default="auto", metavar="NAME",
+        help="what renders --png/--pdf: powerpoint (via powershell.exe); direct, pikslide itself, close to "
+        "PowerPoint but not showing text overflowing (the warnings tell it); libreoffice (soffice); or "
+        "auto, the default: powerpoint if reachable, else direct",
     )
     parser.add_argument(
         "--strict", action="store_true",
@@ -139,8 +134,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--check", action="store_true",
-        help="lay the source out without writing anything, and print the result as JSON: the errors, the "
-        "warnings, and where each object went",
+        help="write nothing, and print as JSON the errors, the warnings and where each object went",
     )
     return parser
 

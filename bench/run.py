@@ -1,6 +1,7 @@
 """Run a benchmark task: each method's prompt (tasks/TASK.md with
-methods/METHOD.md in it) through `claude -p`, as many times as --runs
-says, the methods interleaved and their order rotated each round.
+methods/METHOD.md in it) through `claude -p`, with each model --model
+names, as many times as --runs says, the models and methods interleaved
+and their order rotated each round.
 
 Each run is in a fresh directory outside $HOME, so no CLAUDE.md above it
 is read, with Claude Code's own config directory, $BENCH_HOME/claude: no
@@ -13,9 +14,14 @@ add nothing a run reads: its first turn is as long without them.
 
 A run's prompt, its statistics (run.json) and what it made -- its
 program, if it has one, and the deck -- land in
-bench/results/TASK/METHOD/NN/; what Claude Code printed is read for the
-statistics and not kept. A run already there is skipped, so a stopped
-benchmark picks up where it left off. Run setup.sh first."""
+bench/results/TASK/MODEL/METHOD/NN/; what Claude Code printed is read
+for the statistics and not kept. A run already there is skipped, so a
+stopped benchmark picks up where it left off, and `--runs 1` then the
+default makes one round first and the other four later. A run already
+there that another one couldn't be compared with -- made from another
+prompt or effort, or a pikslide run that read another --help llm -- stops
+the benchmark before it starts: remove it to make it again. Run setup.sh
+first."""
 
 from __future__ import annotations
 
@@ -35,6 +41,8 @@ BENCH = Path(__file__).resolve().parent
 REPO = BENCH.parent
 METHODS = ("pikslide", "python-pptx", "raw-xml")
 RUNS = {"pikslide": 5, "python-pptx": 5, "raw-xml": 5}
+# a strong model and a light one: what each method takes of either
+MODELS = ("claude-opus-5-5", "claude-haiku-5-5")
 # the tasks, tasks/TASK.md
 TASKS = ("fizzbuzz",)
 # the only tools a run has (--tools), and may use without asking
@@ -77,8 +85,8 @@ def prompt(task: str, method: str) -> str:
     return (BENCH / "tasks" / f"{task}.md").read_text(encoding="utf-8").replace("{method}", text)
 
 
-def command(method: str, args: argparse.Namespace) -> list[str]:
-    return ["claude", "-p", "--model", args.model, "--effort", args.effort,
+def command(model: str, method: str, args: argparse.Namespace) -> list[str]:
+    return ["claude", "-p", "--model", model, "--effort", args.effort,
             "--output-format", "stream-json", "--verbose", "--no-session-persistence",
             "--strict-mcp-config", "--disable-slash-commands", "--permission-mode", "dontAsk",
             "--max-budget-usd", str(args.budget),
@@ -135,23 +143,44 @@ def measure(stream: str, method: str) -> dict:
             "turns": result.get("num_turns", 0), "renders": renders, "flags": flags}
 
 
-def run_one(task: str, method: str, n: int, args: argparse.Namespace, home: Path, versions: dict) -> None:
-    out = BENCH / "results" / task / method / f"{n:02d}"
+def stale(task: str, models: list[str], args: argparse.Namespace, versions: dict) -> list[str]:
+    """The runs already made, of these models, that a run made now
+    couldn't be compared with: made from another prompt or effort, or, of
+    pikslide's, reading another --help llm."""
+    found = []
+    for model in models:
+        for run_json in sorted((BENCH / "results" / task / model).glob("*/[0-9][0-9]/run.json")):
+            run = json.loads(run_json.read_text(encoding="utf-8"))
+            why = [what for what, differs in (
+                ("prompt", (run_json.parent / "prompt.md").read_text(encoding="utf-8")
+                 != prompt(task, run["method"])),
+                (f"effort {run['effort']}", run["effort"] != args.effort),
+                (f"--help llm {run['help_llm_sha256']}", run["method"] == "pikslide"
+                 and run["help_llm_sha256"] != versions["help_llm_sha256"])) if differs]
+            if why:
+                found.append(f"{run_json.parent.relative_to(BENCH)}: {', '.join(why)}")
+    return found
+
+
+def run_one(task: str, model: str, method: str, n: int, args: argparse.Namespace, home: Path,
+            versions: dict) -> None:
+    out = BENCH / "results" / task / model / method / f"{n:02d}"
     if (out / "run.json").exists():
         return
     partial = out.with_name(out.name + ".partial")
     shutil.rmtree(partial, ignore_errors=True)
     partial.mkdir(parents=True)
     runs_root().mkdir(parents=True, exist_ok=True)
-    work = Path(tempfile.mkdtemp(prefix=f"{task}-{method}-{n:02d}-", dir=runs_root()))
+    work = Path(tempfile.mkdtemp(prefix=f"{task}-{model}-{method}-{n:02d}-", dir=runs_root()))
     text = prompt(task, method)
     (partial / "prompt.md").write_text(text, encoding="utf-8")
 
-    print(f"{time.strftime('%H:%M:%S')} {task} {method} {n:02d} ...", flush=True)
+    name = f"{task} {model} {method} {n:02d}"
+    print(f"{time.strftime('%H:%M:%S')} {name} ...", flush=True)
     start = time.time()
     exit_code, timed_out = None, False
     try:
-        done = subprocess.run(command(method, args), input=text, text=True, cwd=work, env=claude_env(home),
+        done = subprocess.run(command(model, method, args), input=text, text=True, cwd=work, env=claude_env(home),
                               capture_output=True, timeout=args.timeout * 60)
         exit_code, stream = done.returncode, done.stdout
     except subprocess.TimeoutExpired as e:
@@ -165,7 +194,7 @@ def run_one(task: str, method: str, n: int, args: argparse.Namespace, home: Path
     result = json.loads(lines[-1]) if lines and lines[-1].startswith("{") else {}
     if result.get("is_error") and result.get("api_error_status"):
         shutil.rmtree(partial)
-        sys.exit(f"{task} {method} {n:02d}: API error {result['api_error_status']}: {result.get('result')}")
+        sys.exit(f"{name}: API error {result['api_error_status']}: {result.get('result')}")
 
     stats = measure(stream, method)
     for kept in KEPT[method]:
@@ -173,12 +202,12 @@ def run_one(task: str, method: str, n: int, args: argparse.Namespace, home: Path
             shutil.copy(work / kept.format(name=task), partial)
     finished = (stats.pop("ended_well") and not timed_out
                 and (work / f"{task}.pptx").exists() and (work / f"{task}.png").exists())
-    run = {"task": task, "method": method, "round": n, "model": args.model, "effort": args.effort,
+    run = {"task": task, "method": method, "round": n, "model": model, "effort": args.effort,
            "exit_code": exit_code, "timed_out": timed_out, "finished": finished, "seconds": seconds,
            "started": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(start)), **versions, **stats}
     (partial / "run.json").write_text(json.dumps(run, indent=2) + "\n", encoding="utf-8")
     partial.rename(out)
-    print(f"{time.strftime('%H:%M:%S')} {task} {method} {n:02d} done in {seconds / 60:.1f} min"
+    print(f"{time.strftime('%H:%M:%S')} {name} done in {seconds / 60:.1f} min"
           f"{' (timed out)' if timed_out else ''}", flush=True)
 
 
@@ -207,9 +236,11 @@ def check_isolation(home: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--task", choices=TASKS, default="fizzbuzz", help="the task (default: fizzbuzz)")
-    parser.add_argument("--runs", nargs="+", metavar="METHOD=N",
-                        help="runs per method (default: " + " ".join(f"{m}={n}" for m, n in RUNS.items()) + ")")
-    parser.add_argument("--model", default="claude-opus-5-5")
+    parser.add_argument("--runs", nargs="+", metavar="N|METHOD=N",
+                        help="runs of each method, or per method (default: "
+                        + " ".join(f"{m}={n}" for m, n in RUNS.items()) + ")")
+    parser.add_argument("--model", nargs="+", default=list(MODELS), metavar="MODEL",
+                        help="the models, each running every method (default: " + " ".join(MODELS) + ")")
     parser.add_argument("--effort", default="xhigh")
     parser.add_argument("--budget", type=float, default=20.0,
                         help="USD, at API rates, at which one run is stopped (default: 20)")
@@ -222,12 +253,14 @@ def main() -> None:
         print(prompt(args.task, args.print_prompt), end="")
         return
     runs = dict(RUNS)
-    if args.runs:
+    if args.runs and len(args.runs) == 1 and args.runs[0].isdigit():
+        runs = {m: int(args.runs[0]) for m in METHODS}
+    elif args.runs:
         runs = {m: 0 for m in METHODS}
         for spec in args.runs:
             m, _, n = spec.partition("=")
             if m not in METHODS or not n.isdigit():
-                parser.error(f"--runs: {spec!r} is not METHOD=N, METHOD one of {', '.join(METHODS)}")
+                parser.error(f"--runs: {spec!r} is not N or METHOD=N, METHOD one of {', '.join(METHODS)}")
             runs[m] = int(n)
 
     home = bench_home()
@@ -250,12 +283,16 @@ def main() -> None:
         "help_llm_sha256": hashlib.sha256(subprocess.run(
             [home / "venv" / "bin" / "pikslide", "--help", "llm"], capture_output=True).stdout).hexdigest()[:12],
     }
-    methods = [m for m in METHODS if runs[m]]
+    if found := stale(args.task, args.model, args, versions):
+        sys.exit("runs a run made now can't be compared with; remove them to make them again:\n  "
+                 + "\n  ".join(found))
+    models, methods = list(dict.fromkeys(args.model)), [m for m in METHODS if runs[m]]
     for n in range(1, max(runs.values()) + 1):
-        k = (n - 1) % len(methods)
-        for method in methods[k:] + methods[:k]:
-            if n <= runs[method]:
-                run_one(args.task, method, n, args, home, versions)
+        j, k = (n - 1) % len(models), (n - 1) % len(methods)
+        for model in models[j:] + models[:j]:
+            for method in methods[k:] + methods[:k]:
+                if n <= runs[method]:
+                    run_one(args.task, model, method, n, args, home, versions)
 
 
 if __name__ == "__main__":

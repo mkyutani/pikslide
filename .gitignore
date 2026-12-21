@@ -2,6 +2,10 @@
 *.local
 *.local.*
 
+# working directories
+tmp/
+work/
+
 # Python-generated files
 __pycache__/
 *.py[oc]

@@ -13,8 +13,11 @@ a straight line.
    history does.
 4. Push the branch (`git push -u origin 57-short-name`) and open a pull
    request whose description says `Closes #57`. CI runs the tests on
-   Linux, Windows and macOS, and checks that the description closes an
-   issue.
+   Linux and Windows, and checks that the description closes an issue.
+   macOS, whose runners can be long in coming, tests a change once it
+   is on `main`, and every week. For a change to fonts or paths, which
+   macOS finds and writes its own way, run it on the branch too:
+   `gh workflow run test.yml --ref 57-short-name`.
 5. Once CI passes, rebase-merge it:
    `gh pr merge --rebase --delete-branch`. Squash-merge
    (`--squash`) a branch whose commits are steps on the way rather than

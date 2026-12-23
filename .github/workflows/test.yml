@@ -1,9 +1,16 @@
 name: test
 
+# A pull request waits for Linux and Windows, which main's ruleset
+# requires. macOS's runners can be long in coming, so macOS tests a change
+# once it is on main, every week, and on a branch by hand:
+# gh workflow run test.yml --ref BRANCH.
 on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: "0 0 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -16,12 +23,10 @@ jobs:
       matrix:
         os: [ubuntu-latest]
         python-version: ["3.12", "3.13", "3.14"]
-        # Windows and macOS find fonts in other folders, write paths
-        # differently and have other fonts: one Python version each.
+        # Windows finds fonts in other folders, writes paths differently
+        # and has other fonts: one Python version.
         include:
           - os: windows-latest
-            python-version: "3.14"
-          - os: macos-latest
             python-version: "3.14"
     steps:
       - uses: actions/checkout@v5
@@ -32,8 +37,21 @@ jobs:
       - name: Install rsvg-convert, for the SVG image tests
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y librsvg2-bin
+      - run: uv run --locked pytest
+      - name: Test pikslide-mcp, in its own environment
+        run: uv run --locked --package pikslide-mcp --group dev pytest pikslide-mcp/tests
+
+  # macOS, as Windows, finds fonts in other folders and has other fonts.
+  # Not for a pull request (see on: above).
+  macos:
+    if: github.event_name != 'pull_request'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.14"
       - name: Install rsvg-convert, for the SVG image tests
-        if: runner.os == 'macOS'
         run: brew install librsvg
       - run: uv run --locked pytest
       - name: Test pikslide-mcp, in its own environment

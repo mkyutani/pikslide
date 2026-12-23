@@ -1,0 +1,6 @@
+boxwid = 1.2in
+LLM: box "LLM" fill accent1 lighter 60%
+arrow "writes" above
+Pik: shape flowChartDocument ".pik"
+arrow "pikslide" above
+Pptx: box "PowerPoint" bold color bg1 fill accent1

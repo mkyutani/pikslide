@@ -26,6 +26,12 @@ a straight line.
    `git push --force-with-lease`).
 6. Bring your `main` up to date: `git switch main && git pull --ff-only`.
 
+To work on pikslide, clone the repository and use
+[uv](https://docs.astral.sh/uv/): `uv run pikslide ...` runs the clone
+with no install step, and `uv tool install .` installs it as the
+`pikslide` command. The layout stage's simplifications are listed in the
+docstring of `src/pikslide/pik/layout.py`.
+
 The tests, as CI runs them:
 
 ```sh
@@ -36,12 +42,13 @@ uv run --locked --package pikslide-mcp --group dev pytest pikslide-mcp/tests
 ## Releasing
 
 A release is a change like the others: an issue, a branch that bumps the
-version, and its pull request. Which number it bumps follows README's
-*Versions*: a patch for fixes alone, a minor release for what it lets a
-minor release do, a major one for anything else. The bump's commit
-message, the release's notes, says which, and lists what a diagram may
-find changed. Once that is merged, tag the commit on `main` and push the
-tag:
+version, and its pull request. `python scripts/bump_version.py X.Y.Z`
+sets the version of pikslide, pikslide-mcp and the plugin, which share
+one, and then `uv lock` takes it into the lock file. Which number it
+bumps follows README's *Versions*: a patch for fixes alone, a minor
+release for anything else. The bump's commit message, the release's
+notes, says which, and lists what a diagram may find changed. Once that
+is merged, tag the commit on `main` and push the tag:
 
 ```sh
 git switch main && git pull --ff-only

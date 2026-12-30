@@ -66,7 +66,7 @@ from .pik.layout import (
     is_drawn,
     label_angle,
     line_points,
-    list_indent,
+    list_indents,
     preset_of,
     rasterize_svg,
     resolve_layout,
@@ -115,13 +115,18 @@ _LABEL_STEP_IN = 0.10  # how far a label shifts per above/below slot step at the
 _LINE_PITCH = 1.2
 
 
-# The marks of a list: the characters of PowerPoint's own Bullets menu,
-# each with its font, and the schemes of its Numbering menu.
+# The bullets of a list: each its font, its character and its size, in
+# percent of its text's. Those of PowerPoint's own Bullets menu, but for
+# the round and square ones (issue #122): the menu's are too small, sit
+# too low (its hollow circle is Courier New's letter o) or have a shadow
+# (its hollow square). These are drawn about as big as each other, at the
+# middle of the text.
 _BULLETS = {
-    "": ("Arial", "\u2022"), "circle": ("Courier New", "o"), "square": ("Wingdings", "\u00a7"),
-    "box": ("Wingdings", "q"), "diamond": ("Wingdings", "v"), "arrow": ("Wingdings", "\u00d8"),
-    "check": ("Wingdings", "\u00fc"),
+    "": ("Wingdings", "l", 80), "circle": ("Wingdings", "\u00a1", 70), "square": ("Wingdings", "n", 80),
+    "box": ("Wingdings", "o", 70), "diamond": ("Wingdings", "v", 80), "arrow": ("Wingdings", "\u00d8", 80),
+    "check": ("Wingdings", "\u00fc", 80),
 }
+# The schemes of PowerPoint's own Numbering menu.
 _NUMBERS = {
     "": "arabicPeriod", "paren": "arabicParenR", "circled": "circleNumDbPlain", "alpha": "alphaLcPeriod",
     "roman": "romanLcPeriod",
@@ -667,8 +672,8 @@ class PilFontMetrics:
         item is, a bullet neither (checked). None for a bullet whose font
         isn't installed here, which --renderer direct draws a stand-in for."""
         if mark.kind == "bullet":
-            family, char = _BULLETS[mark.style]
-            found = self._mark_font(family, False, False, size_px)
+            family, char, percent = _BULLETS[mark.style]
+            found = self._mark_font(family, False, False, max(1, round(size_px * percent / 100)))
             return FontRun(char, *found) if found is not None else None
         bold, italic = "bold" in flags, "italic" in flags
         family, ea = self._families(["major"], typeface, text, lang)
@@ -1045,14 +1050,14 @@ def _apply_text(pptx_shape, shape: Shape) -> None:
             para.space_before = Inches(shape.text_split)
         para.alignment = _alignment(flags)
         para.line_spacing = 1.0  # see _LINE_PITCH
-        _apply_mark(para, shape, i, flags)
+        _apply_mark(para, shape, i)
         _add_string_run(para, shape, i, text, flags)
 
 
-def _apply_mark(para, shape: Shape, i: int, flags: list[str]) -> None:
+def _apply_mark(para, shape: Shape, i: int) -> None:
     """Make `para` the item of a list `shape.texts[i]` is (issue #118): its
-    mark, in its text's color and size, and its hanging indent, as
-    PowerPoint's own Bullets and Numbering write them; or no item, with no
+    mark, in its text's color, and its hanging indent, written as
+    PowerPoint's own Bullets and Numbering are; or no item, with no
     indent, whatever a template's own text style says. Each a child of
     `a:pPr` that goes after the spacing."""
     pPr = para._p.get_or_add_pPr()
@@ -1062,20 +1067,21 @@ def _apply_mark(para, shape: Shape, i: int, flags: list[str]) -> None:
         pPr.set("indent", "0")
         pPr.append(parse_xml(f"<a:buNone {nsdecls('a')}/>"))
         return
-    left, text = list_indent(mark, shape.text_sizes[_text_size_name(flags)])
+    left, text = list_indents(shape)[i]
     pPr.set("marL", str(Inches(text)))
     pPr.set("indent", str(-Inches(text - left)))
     if mark.level > 1:
         pPr.set("lvl", str(mark.level - 1))
     if mark.kind == "bullet":
-        family, char = _BULLETS[mark.style]
-        font = f'typeface="{family}"' + (' pitchFamily="2" charset="2"' if family == "Wingdings" else "")
+        family, char, percent = _BULLETS[mark.style]
+        size = f'<a:buSzPct {nsdecls("a")} val="{percent * 1000}"/>'
+        font = f'typeface="{family}" pitchFamily="2" charset="2"'
         what = f'<a:buChar {nsdecls("a")} char="{char}"/>'
     else:
+        size = f"<a:buSzTx {nsdecls('a')}/>"
         font = f"typeface={quoteattr(shape.typeface or ('+mj-ea' if mark.style == 'circled' else '+mj-lt'))}"
         what = f'<a:buAutoNum {nsdecls("a")} type="{_NUMBERS[mark.style]}"/>'
-    for xml in (f"<a:buClrTx {nsdecls('a')}/>", f"<a:buSzTx {nsdecls('a')}/>", f"<a:buFont {nsdecls('a')} {font}/>",
-                what):
+    for xml in (f"<a:buClrTx {nsdecls('a')}/>", size, f"<a:buFont {nsdecls('a')} {font}/>", what):
         pPr.append(parse_xml(xml))
 
 

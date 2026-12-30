@@ -512,8 +512,9 @@ text "Heading" bold "A long body, broken into lines where it reaches the width."
 - The lines break where PowerPoint breaks them, measured with the fonts
   `fit` measures with: after a space or a hyphen, or between East Asian
   characters as Japanese line breaking allows, a 、 or a 。 that ends a
-  line hanging past it where there is no room for it. Where PowerPoint draws another font, it
-  may break them elsewhere, and need a line more or less.
+  line hanging past it where there is no room for it. Where PowerPoint
+  draws another font, it may break them elsewhere, and need a line more
+  or less.
 - Each string is a paragraph, with its own attributes, and `ljust` and
   `rjust` align them all, as without `wrap`. That the text wraps is no
   warning: it's meant.
@@ -536,7 +537,7 @@ box "This term" bold \
 
 | Written | Mark |
 |---|---|
-| `bullet` | • |
+| `bullet` | ● |
 | `bullet circle`, `bullet square`, `bullet box` | ○, ■, □ |
 | `bullet diamond`, `bullet arrow`, `bullet check` | ❖, ➢, ✓ |
 | `number`, `number paren` | 1., 1) |
@@ -544,17 +545,21 @@ box "This term" bold \
 | `number alpha`, `number roman` | a., i. |
 
 - They are string attributes, so a heading among the items goes without.
-  The marks are the characters and fonts of PowerPoint's own menus, in
-  the text's color and size; numbers are in the theme's heading font, as
+  The marks are in the text's color. The bullets are Wingdings' own, those
+  of PowerPoint's menu but for the round and square ones, which there are
+  small, low or shadowed. ○ and □ are 70% of the text's size, the others
+  80%. Numbers are in the text's size and the theme's heading font, as
   PowerPoint sets them, or in the `typeface` if one is set.
 - **The indent** hangs: a line that wraps starts under the text, not under
-  the mark. It is the one PowerPoint's own buttons set (checked): for text
-  up to 12 pt, 13.5 pt for a bullet and 18 pt for a number; up to 18 pt,
-  22.5 and 27 pt; and more above. A number too wide for it has its text
-  right after it.
-- **`level N`**, 1 to 5, after the mark's kind, indents the item 36 pt
-  (half an inch) more for each level, as PowerPoint does. The mark stays
-  the one written.
+  the mark. The text is 0.95 of its size from a bullet's left, and 1.29
+  from a number's, which holds two digits: closer than PowerPoint's own
+  buttons set it (13.5 and 18 pt, for text up to 12 pt).
+  A number too wide for it has its text right after it.
+- **`level N`**, 1 to 5, after the mark's kind, sets the item below the
+  last one before it on a shallower level: its mark goes under that item's
+  text. With none, or a level left out between them, each level is a
+  bullet's indent. That is less than PowerPoint's own 36 pt a level. The
+  mark stays the one written.
 - **Numbers** are counted by PowerPoint, in an object at a time. The count
   goes on past items of a deeper level, and starts again after anything
   else: a string with no mark, a bullet, another kind of number or an
@@ -567,8 +572,8 @@ box "This term" bold \
   with no mark is written as having none.
 - It is an error on a string of an object with no text inside it (a line,
   an image), with `vertical`, and with an `above` or `below` string.
-- `--renderer direct` draws a stand-in for a bullet whose font, Wingdings
-  for most, isn't installed. That is no warning: PowerPoint has it.
+- `--renderer direct` draws a stand-in for a bullet where its font,
+  Wingdings, isn't installed. That is no warning: PowerPoint has it.
 
 ### 3.4 Preset shapes: `shape`
 

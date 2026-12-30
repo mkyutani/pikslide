@@ -377,4 +377,4 @@ def test_a_bullet_whose_font_is_missing_has_a_stand_in(kind):
     image = Image.new("RGB", (100, 100), "white")
     _draw_bullet(ImageDraw.Draw(image), (10, 60), kind, 40, (0, 0, 0))
     x0, y0, x1, y1 = ImageChops.invert(image).getbbox()
-    assert 10 <= x0 < x1 <= 10 + 40 * 13.5 / 12 and 25 <= y0 < y1 <= 62
+    assert 10 <= x0 < x1 <= 10 + 40 * 0.95 and 25 <= y0 < y1 <= 62

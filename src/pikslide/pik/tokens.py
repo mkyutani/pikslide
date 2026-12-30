@@ -132,6 +132,7 @@ class TokType(Enum):
     THEME = auto()
     LIGHTER = auto()
     DARKER = auto()
+    TRANSPARENT = auto()
     NOCOLOR = auto()  # "none" / "off"
 
     ERROR = auto()
@@ -251,6 +252,7 @@ KEYWORDS: dict[str, tuple[TokType, object, str | None]] = {
     "theme": (TokType.THEME, None, None),
     "lighter": (TokType.LIGHTER, None, None),
     "darker": (TokType.DARKER, None, None),
+    "transparent": (TokType.TRANSPARENT, None, None),
     "none": (TokType.NOCOLOR, None, None),
     "off": (TokType.NOCOLOR, None, None),
 }

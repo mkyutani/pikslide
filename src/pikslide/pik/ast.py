@@ -129,12 +129,13 @@ class NoColor(Expr):
 
 @dataclass
 class ColorMod(Expr):
-    """``base lighter|darker expr%`` (ext): PowerPoint's own color-swatch
-    adjustment, applicable to any color (a theme color, an RGB color, or
-    a variable holding one)."""
+    """``base lighter|darker|transparent expr%`` (ext): PowerPoint's own
+    color-swatch adjustment, or a fill's transparency (issue #119),
+    applicable to any color (a theme color, an RGB color, or a variable
+    holding one)."""
 
     base: Expr
-    op: str  # 'lighter' or 'darker'
+    op: str  # 'lighter', 'darker' or 'transparent'
     amount: Expr
 
 

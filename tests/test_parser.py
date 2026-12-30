@@ -1054,3 +1054,22 @@ def test_list_words_are_names_elsewhere():
 def test_list_mark_errors(src, message):
     with pytest.raises(PikSyntaxError, match=re.escape(message)):
         parse(src + "\n")
+
+
+@pytest.mark.parametrize("src, ops", [
+    ("accent1 transparent 50%", ["transparent"]),
+    ("accent1 lighter 40% transparent 30%", ["transparent", "lighter"]),
+    ("accent1 transparent 30% darker 25%", ["darker", "transparent"]),
+])
+def test_transparent_goes_with_lighter_or_darker_in_either_order(src, ops):
+    [stmt] = parse(f"box fill {src} width 2\n").statements
+    value, found = stmt.attributes[0].value, []
+    while isinstance(value, ast.ColorMod):
+        found.append(value.op)
+        value = value.base
+    assert (found, value) == (ops, ast.Var("accent1"))
+
+
+def test_a_color_has_one_transparent_at_most():
+    with pytest.raises(PikSyntaxError):
+        parse("box fill accent1 transparent 50% transparent 20%\n")

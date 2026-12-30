@@ -796,18 +796,21 @@ class Parser:
 
     def parse_color_value(self) -> ast.Expr:
         """``color-value`` (ext): a color base, with an optional
-        ``lighter``/``darker`` adjustment. Also used directly wherever a
+        ``lighter``/``darker`` adjustment and an optional ``transparent``
+        one, in either order. Also used directly wherever a
         plain number is just as valid a result (``boxwid = 1.2``) -- the
         distinction between "this holds a number" and "this holds a
         color" is made by what the expression evaluates to (a bare hex
         literal is a color, a decimal literal is a number), not by which
         grammar rule parsed it; see ast.HexColor."""
         base = self._parse_color_base()
-        if self.at(TokType.LIGHTER, TokType.DARKER):
-            op = "lighter" if self.advance().type == TokType.LIGHTER else "darker"
+        mods = [{TokType.LIGHTER: "lighter", TokType.DARKER: "darker"}, {TokType.TRANSPARENT: "transparent"}]
+        while kind := next((names for names in mods if self.at(*names)), None):
+            mods.remove(kind)
+            op = kind[self.advance().type]
             amount = self.parse_expr()
             self.expect(TokType.PERCENT)
-            return ast.ColorMod(base, op, amount)
+            base = ast.ColorMod(base, op, amount)
         return base
 
     def _parse_color_base(self) -> ast.Expr:

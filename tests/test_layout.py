@@ -1383,3 +1383,28 @@ def test_a_list_item_too_wide_with_its_indent_is_a_warning():
     assert resolve_layout(parse(src.format("")), metrics=_Flat()).warnings == []
     [warning] = resolve_layout(parse(src.format("bullet")), metrics=_Flat()).warnings
     assert "text overflows the usable width (1.14 in > 1.10 in)" in warning.message
+
+
+def test_a_transparent_fill_keeps_its_color():
+    # Issue #119: in either order, through a variable, by default, and copied by `same`.
+    src = ("glass = accent1 transparent 30%\nbox fill accent1 lighter 40% transparent 30%\nbox fill glass lighter 40%\n"
+           "box same\nfill = glass; box\nbox fill accent1 transparent 0%\n")
+    soft = Color(theme_slot="accent1", lum_mod=0.6, lum_off=0.4, transparency=0.3)
+    assert [shape.fill for shape in layout(src).shapes] == [
+        soft, soft, soft, Color(theme_slot="accent1", transparency=0.3), Color(theme_slot="accent1")]
+
+
+@pytest.mark.parametrize("src, message", [
+    ("box stroke red transparent 50%", "'transparent' is only for a fill, not a line or an outline"),
+    ("glass = red transparent 50%; line stroke glass", "'transparent' is only for a fill, not a line or an outline"),
+    ("stroke = red transparent 50%", "'transparent' is only for a fill, not a line or an outline"),
+    ('box "a" color red transparent 50%', "'transparent' is only for a fill, not text"),
+    ("color = red transparent 50%", "'transparent' is only for a fill, not text"),
+    ("A: box fill red transparent 50%; box stroke A.fill", "'transparent' is only for a fill"),
+    ("box fill red transparent 101%", "'transparent 101%': from 0% (opaque) to 100% (can't be seen)"),
+    ("box fill red transparent -1%", "'transparent -1%'"),
+    ("box fill none transparent 50%", "'transparent' requires a color, not no color"),
+])
+def test_transparent_errors(src, message):
+    with pytest.raises(LayoutError, match=re.escape(message)):
+        layout(src + "\n")

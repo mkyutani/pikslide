@@ -22,6 +22,8 @@ OUT = pathlib.Path(__file__).resolve().parents[1] / "src" / "pikslide" / "includ
 
 PART = "fill primary lighter 80% stroke primary"
 LINE = "stroke primary"
+# About as light as PART, and black text still reads where three overlap.
+OVERLAPPING = "fill primary transparent 80% stroke primary"
 GAP = 0.04
 
 
@@ -151,7 +153,7 @@ def venn(n: int) -> str:
     out = []
     for k, (x, y) in enumerate(centers):
         behind = f" behind S{k}" if k else ""
-        out.append(f"S{k + 1}: circle diameter {d} {LINE}{behind} at ({d}*{x}, {d}*{y})")
+        out.append(f"S{k + 1}: circle diameter {d} {OVERLAPPING}{behind} at ({d}*{x}, {d}*{y})")
     out += [f"T{k + 1}: text ${k + 1} at ({d}*{x}, {d}*{y})" for k, (x, y) in enumerate(names)]
     out.append(f"C: text ${n + 1} at (0, 0)")
     return define(f"venn{n}", out)
@@ -248,10 +250,11 @@ P: funnel4("Visitors", "Leads", "Trials", "Customers" bold)"""),
          "P: venn3(NAME, NAME, NAME, OVERLAP)",
          """
 Two circles side by side, or three in a triangle, the first at the left
-(top left), as big as figwid and fight allow. Each NAME is a text's
-strings and attributes, in its circle's own part; OVERLAP is the text
-where all of them overlap. The parts: S1 ... the circles, T1 ... their
-names, and C, the overlap's text.""",
+(top left), as big as figwid and fight allow, in transparent fills that
+are darker where they overlap. Each NAME is a text's strings and
+attributes, in its circle's own part; OVERLAP is the text where all of
+them overlap. The parts: S1 ... the circles, T1 ... their names, and C,
+the overlap's text.""",
          """
 include "figures.pik"
 P: venn3("Will", "Can", "Must", "Calling" bold)"""),

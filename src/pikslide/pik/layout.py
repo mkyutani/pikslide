@@ -204,12 +204,15 @@ class Color:
     modifier (docs/grammar.md, Colors) -- applicable to either kind of
     color. A later `lighter`/`darker` on the same base *replaces* these
     rather than compounding them, matching PowerPoint's own color-swatch
-    picker (one adjustment level, not a stack of them)."""
+    picker (one adjustment level, not a stack of them). `transparency`
+    (0..1), from a `transparent` modifier (issue #119), is PowerPoint's
+    own, and only a fill's: see _as_opaque()."""
 
     rgb: int | None = None
     theme_slot: str | None = None
     lum_mod: float = 1.0
     lum_off: float = 0.0
+    transparency: float = 0.0
 
 
 PikValue = float | Color | str
@@ -253,6 +256,19 @@ def _as_color(value: PikValue | None) -> Color | None:
         raise LayoutError("a string cannot be used as a color")
     n = int(value)
     return None if n < 0 else Color(rgb=n)
+
+
+# The colors that aren't a fill, by the variable that sets each.
+_NOT_FILLS = {"stroke": "a line or an outline", "color": "text"}
+
+
+def _as_opaque(value: PikValue | None, what: str) -> Color | None:
+    """_as_color() for what isn't a fill, `what`: a transparent color, one
+    a variable holds too, is an error there (issue #119)."""
+    color = _as_color(value)
+    if color is not None and color.transparency:
+        raise LayoutError(f"'transparent' is only for a fill, not {what}")
+    return color
 
 
 def assign_text_slots(texts: list[tuple[str, list[str]]]) -> list[str]:
@@ -982,8 +998,10 @@ def _eval_assignment(stmt: ast.AssignStatement, ctx: "_Ctx") -> None:
             "+=": current + rhs, "-=": current - rhs,
             "*=": current * rhs, "/=": current / rhs if rhs != 0 else current,
         }[stmt.op]
-    if stmt.name in ("fill", "color", "stroke"):
+    if stmt.name == "fill":
         result = _as_color(result)
+    elif stmt.name in _NOT_FILLS:
+        result = _as_opaque(result, _NOT_FILLS[stmt.name])
     ctx.vars[stmt.name] = result
 
 
@@ -1123,7 +1141,11 @@ def eval_expr(e: ast.Expr, ctx: _Ctx) -> PikValue | None:
         if not isinstance(base, Color):
             kind = "no color" if base is None else "a number" if isinstance(base, (int, float)) else "a string"
             raise LayoutError(f"'{e.op}' requires a color, not {kind}")
-        amount = _as_number(eval_expr(e.amount, ctx), "a lighter/darker percentage") / 100.0
+        amount = _as_number(eval_expr(e.amount, ctx), f"a {e.op} percentage") / 100.0
+        if e.op == "transparent":
+            if not 0.0 <= amount <= 1.0:
+                raise LayoutError(f"'transparent {amount * 100:g}%': from 0% (opaque) to 100% (can't be seen)")
+            return replace(base, transparency=amount)
         if e.op == "lighter":
             return replace(base, lum_mod=1.0 - amount, lum_off=amount)
         return replace(base, lum_mod=1.0 - amount, lum_off=0.0)  # 'darker'
@@ -2350,7 +2372,7 @@ def _add_text(shape: Shape, text: str, flags: list[str], color: ast.Expr | None,
               href: str | None = None, mark: ast.ListMark | None = None) -> None:
     shape.texts.append((text, list(flags)))
     shape.text_marks.append(mark)
-    shape.text_colors.append(_as_color(eval_expr(color, ctx)) if color is not None else None)
+    shape.text_colors.append(_as_opaque(eval_expr(color, ctx), _NOT_FILLS["color"]) if color is not None else None)
     shape.text_links.append(check_link_target(href, "href") if href is not None else None)
 
 
@@ -2502,12 +2524,12 @@ def _apply_attribute(attr: ast.Attribute, shape: Shape, build: "_Build", ctx: _C
         else:
             shape.dotted, shape.dashed = value, 0.0
     elif isinstance(attr, ast.ColorProperty):
-        value = _as_color(eval_expr(attr.value, ctx))
+        value = eval_expr(attr.value, ctx)
         if attr.name == "fill":
-            shape.fill = value
+            shape.fill = _as_color(value)
             build.fill = attr
         else:
-            shape.color = value
+            shape.color = _as_opaque(value, _NOT_FILLS["stroke"])
     elif isinstance(attr, ast.Stroke):
         if shape.kind in _NO_STROKE:
             raise LayoutError(f"'stroke' is not valid on {_NO_STROKE[shape.kind]}: it draws no line")

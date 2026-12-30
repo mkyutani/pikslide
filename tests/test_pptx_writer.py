@@ -1356,3 +1356,20 @@ def test_a_list_items_place_takes_in_its_mark():
     assert len(lines) > 1
     assert x0 == pytest.approx(-1 + 0.1 + 0.95 * 10.5 / 72)
     assert x1 - x0 == pytest.approx(0.95 * 10.5 / 72 + max(lines))
+
+
+@pytest.mark.parametrize("src, color, transforms", [
+    ("box fill accent1 transparent 30%", "schemeClr", [("alpha", "70000")]),
+    ("box fill accent1 lighter 40% transparent 30%", "schemeClr",
+     [("lumMod", "60000"), ("lumOff", "40000"), ("alpha", "70000")]),
+    ("shape cube fill 0xff0000 transparent 100%", "srgbClr", [("alpha", "0")]),
+    ("line right then up then left close fill red transparent 50%", "srgbClr", [("alpha", "50000")]),
+    ("box fill red transparent 0%", "srgbClr", []),
+])
+def test_a_transparent_fill_is_powerpoints_own(src, color, transforms, tmp_path: pathlib.Path):
+    # Issue #119.
+    [shape] = render(src + "\n", tmp_path).slides[0].shapes
+    [value] = shape._element.spPr.find(qn("a:solidFill"))
+    assert value.tag == qn(f"a:{color}")
+    assert [(child.tag.split("}")[1], child.get("val")) for child in value] == transforms
+    assert shape._element.spPr.find(qn("a:ln")).find(".//" + qn("a:alpha")) is None

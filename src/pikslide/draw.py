@@ -285,7 +285,8 @@ class _Painter:
         for path, subpaths in paths:
             subpaths_px = [([px(p) for p in points], closed) for points, closed in subpaths]
             if fill is not None and path.fill != "none":
-                _fill(tile, [points for points, _ in subpaths_px], _shade(fill, path.fill))
+                _fill(tile, [points for points, _ in subpaths_px], _shade(fill, path.fill),
+                      _opacity(shape.fill))
         for path, subpaths in paths:
             if lw and path.stroke:
                 for points, closed in subpaths:
@@ -450,7 +451,9 @@ class _Painter:
             # As pptx_writer fills it (issue #53): under the line.
             polygon = [self._px(self.tf.point(p)) for p in line_points(shape)]
             if len(polygon) > 2:
-                ImageDraw.Draw(self.canvas).polygon(polygon, fill=self.rgb(shape.fill))
+                mask = Image.new("L", self.canvas.size, 0)
+                ImageDraw.Draw(mask).polygon(polygon, fill=_opacity(shape.fill))
+                self.canvas.paste(self.rgb(shape.fill), mask=mask)
         if shape.sw >= 0 and shape.path is not None:
             points = [self._px(self.tf.point(p)) for p in line_points(shape)]
             points = [p for i, p in enumerate(points) if i == 0 or p != points[i - 1]]
@@ -771,10 +774,23 @@ def _shade(rgb: tuple[int, int, int], mode: str) -> tuple[int, int, int]:
     return tuple(round(c * (1 + f)) for c in rgb)
 
 
-def _fill(tile: Image.Image, subpaths: list[list[Point]], rgb: tuple[int, int, int]) -> None:
-    """Fill `subpaths` on `tile`, even-odd: a donut's hole stays empty."""
+def _opacity(color: Color) -> int:
+    """`color`'s alpha, 255 for one not `transparent` (issue #119)."""
+    return round((1.0 - color.transparency) * 255)
+
+
+def _fill(tile: Image.Image, subpaths: list[list[Point]], rgb: tuple[int, int, int], alpha: int = 255) -> None:
+    """Fill `subpaths` on `tile`, even-odd: a donut's hole stays empty. A
+    transparent fill is blended with what a path before it filled, as
+    PowerPoint does it (checked: a smiley's eyes over its face)."""
     subpaths = [points for points in subpaths if len(points) > 2]
     if not subpaths:
+        return
+    if alpha < 255:
+        layer = Image.new("RGBA", tile.size, rgb + (0,))
+        _fill(layer, subpaths, rgb)
+        layer.putalpha(layer.getchannel("A").point(lambda a: round(a * alpha / 255)))
+        tile.alpha_composite(layer)
         return
     if len(subpaths) == 1:
         ImageDraw.Draw(tile).polygon(subpaths[0], fill=rgb + (255,))

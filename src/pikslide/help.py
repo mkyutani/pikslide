@@ -259,8 +259,8 @@ ENTRIES: tuple[Entry, ...] = (
                     '"string" number [paren|circled|alpha|roman] [level N]'),
           body="A string attribute: the string right before it gets PowerPoint's own bullet or automatic "
                "number, and its wrapped lines start under its text. Alone, a round bullet or `1.`; the "
-               "kinds of number are `1)`, a circled 1, `a.` and `i.`. level 1 to 5 indents it half an inch "
-               "more each. Numbers start again after a string with none, or with another kind. Give the "
+               "kinds of number are `1)`, a circled 1, `a.` and `i.`. level 1 to 5 sets its mark under "
+               "the text of the item it is below. Numbers start again after a string with none, or with another kind. Give the "
                "object ljust, or the marks don't line up. Not on a line's or an image's strings, nor with "
                "vertical, above or below.",
           example='box "Plan" bold "Scope" bullet "Dates and cost" bullet level 2 ljust wrap width 2',
@@ -1231,8 +1231,8 @@ _LLM_BODIES = {
     "href": "The string before it. TARGET: URL (https://, mailto:), file path from the deck, #next #previous "
             "#first #last (slide show), #3 (slide 3; the deck has one slide: else left out, a warning). Whole "
             "object: link.",
-    "bullet": "The string before it. Alone: ●, 1.; paren 1), circled ①, alpha a., roman i. level 1-5: indented 0.5 "
-              "more each. Numbers restart after an unnumbered string. Needs ljust. Not on a line or image, nor with "
+    "bullet": "The string before it. Alone: ●, 1.; paren 1), circled ①, alpha a., roman i. level 1-5: mark under "
+              "the text of the item above it in level. Numbers restart after an unnumbered string. Needs ljust. Not on a line or image, nor with "
               "vertical, above/below.",
     "link": "Looks no different. Line: its labels too; block: each object in it without its own. Error on move, "
             "string-less text. TARGET as href. One string: href.",

@@ -1315,9 +1315,9 @@ def test_numbers_are_written_as_powerpoint_writes_them(kind, n, text):
 
 
 @pytest.mark.parametrize("mark, medium, points", [
-    # In proportion to the text (issue #122); a level as PowerPoint sets it.
+    # In proportion to the text (issue #122), a level below no other a bullet's indent.
     ("bullet", 10, (0, 9.5)), ("number", 10, (0, 12.9)), ("bullet", 20, (0, 19)),
-    ("bullet level 3", 10, (72, 81.5)), ("number level 5", 10, (144, 156.9)),
+    ("bullet level 3", 10, (19, 28.5)), ("number level 5", 10, (38, 50.9)),
 ])
 def test_an_item_is_indented_by_its_level_and_its_texts_size(mark, medium, points):
     shape = layout(f'medium = {medium}pt; box "x" {mark} ljust\n').shapes[0]
@@ -1325,10 +1325,23 @@ def test_an_item_is_indented_by_its_level_and_its_texts_size(mark, medium, point
     assert (indent.left * 72, indent.rest * 72) == pytest.approx(points)
 
 
+@pytest.mark.parametrize("items, lefts", [
+    # Each mark under the text of the item it is below (issue #122).
+    (["bullet", "bullet level 2", "number level 2", "bullet level 3", "bullet level 2", "bullet"],
+     [0, 9.5, 9.5, 22.4, 9.5, 0]),
+    (["number", "bullet level 2", "bullet level 2"], [0, 12.9, 12.9]),
+    (["bullet", "bullet level 3"], [0, 19]),  # a level left out
+    (["number", "", "bullet level 2"], [0, 0, 9.5]),  # not below what a string with no mark ends
+])
+def test_a_deeper_items_mark_is_under_the_text_above_it(items, lefts):
+    shape = layout("medium = 10pt; " + _numbered(*items) + "\n").shapes[0]
+    assert [indent.left * 72 for indent in string_indents(_Flat(), shape)] == pytest.approx(lefts)
+
+
 def test_fit_and_wrap_make_room_for_a_lists_indent():
     plain, item = (resolve_layout(parse(f'box "0123456789" {mark} ljust fit\n'), metrics=_Flat()).shapes[0]
                    for mark in ("", "bullet level 2"))
-    assert item.w - plain.w == pytest.approx((36 + 0.95 * 10.5) / 72) and item.h == pytest.approx(plain.h)
+    assert item.w - plain.w == pytest.approx(2 * 0.95 * 10.5 / 72) and item.h == pytest.approx(plain.h)
     # 1.8 less the indent, 0.139, holds 16 characters of 20.
     plain, item = (resolve_layout(parse(f'box "{"0" * 18}" {mark} ljust wrap width 2\n'), metrics=_Flat()).shapes[0]
                    for mark in ("", "bullet"))

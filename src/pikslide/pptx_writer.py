@@ -66,7 +66,7 @@ from .pik.layout import (
     is_drawn,
     label_angle,
     line_points,
-    list_indent,
+    list_indents,
     preset_of,
     rasterize_svg,
     resolve_layout,
@@ -1050,11 +1050,11 @@ def _apply_text(pptx_shape, shape: Shape) -> None:
             para.space_before = Inches(shape.text_split)
         para.alignment = _alignment(flags)
         para.line_spacing = 1.0  # see _LINE_PITCH
-        _apply_mark(para, shape, i, flags)
+        _apply_mark(para, shape, i)
         _add_string_run(para, shape, i, text, flags)
 
 
-def _apply_mark(para, shape: Shape, i: int, flags: list[str]) -> None:
+def _apply_mark(para, shape: Shape, i: int) -> None:
     """Make `para` the item of a list `shape.texts[i]` is (issue #118): its
     mark, in its text's color, and its hanging indent, written as
     PowerPoint's own Bullets and Numbering are; or no item, with no
@@ -1067,7 +1067,7 @@ def _apply_mark(para, shape: Shape, i: int, flags: list[str]) -> None:
         pPr.set("indent", "0")
         pPr.append(parse_xml(f"<a:buNone {nsdecls('a')}/>"))
         return
-    left, text = list_indent(mark, shape.text_sizes[_text_size_name(flags)])
+    left, text = list_indents(shape)[i]
     pPr.set("marL", str(Inches(text)))
     pPr.set("indent", str(-Inches(text - left)))
     if mark.level > 1:

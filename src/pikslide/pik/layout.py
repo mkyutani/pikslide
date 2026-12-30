@@ -27,6 +27,7 @@ callers producing screen/slide coordinates (y-down) must flip y.
 from __future__ import annotations
 
 import difflib
+import itertools
 import math
 import os
 import re
@@ -1645,9 +1646,6 @@ def _wrapped_height(shape: Shape, width: float, ctx: _Ctx) -> float:
 # it, 13.5 and 18 pt up to 12 pt text, which leaves too wide a gap at a
 # diagram's sizes (issue #122). A number of two digits still fits.
 _LIST_INDENT = {"bullet": 0.95, "number": 1.29}
-# How much further in each level is, in points (checked: PowerPoint's
-# Increase List Level).
-_LEVEL_INDENT = 36.0
 
 _ROMAN = ((1000, "m"), (900, "cm"), (500, "d"), (400, "cd"), (100, "c"), (90, "xc"), (50, "l"), (40, "xl"),
           (10, "x"), (9, "ix"), (5, "v"), (4, "iv"), (1, "i"))
@@ -1665,11 +1663,28 @@ class StringIndent(NamedTuple):
     rest: float
 
 
-def list_indent(mark: ast.ListMark, size: float) -> tuple[float, float]:
-    """Where an item's mark and its text go, in inches from the text
-    area's left, its text `size` inches."""
-    left = _LEVEL_INDENT / 72.0 * (mark.level - 1)
-    return left, left + _LIST_INDENT[mark.kind] * size
+def list_indents(shape: Shape) -> list[tuple[float, float]]:
+    """Where the mark and the text of each of `shape`'s strings go, in
+    inches from the text area's left; both 0 for one with no mark. An
+    item's mark is under the text of the item it is below, the last before
+    it on a shallower level (issue #122): a bullet's indent further in for
+    each level between them, or for each at all with no such item."""
+    out: list[tuple[float, float]] = []
+    above: list[tuple[int, float]] = []  # the items this one can be below: level, its text's left
+    for (_text, flags), mark in itertools.zip_longest(shape.texts, shape.text_marks[:len(shape.texts)]):
+        if mark is None:
+            above = []
+            out.append((0.0, 0.0))
+            continue
+        size = shape.text_sizes[_text_size_name(flags)]
+        while above and above[-1][0] >= mark.level:
+            above.pop()
+        level, left = above[-1] if above else (0, 0.0)
+        left += (mark.level - level - 1) * _LIST_INDENT["bullet"] * size
+        text = left + _LIST_INDENT[mark.kind] * size
+        above.append((mark.level, text))
+        out.append((left, text))
+    return out
 
 
 def _number_text(style: str, n: int) -> str:
@@ -1712,12 +1727,11 @@ def string_indents(metrics, shape: Shape) -> list[StringIndent]:
     left, but a list's item, whose mark hangs before it. A mark too wide
     for that has the first line's text right after it (checked)."""
     out = []
-    for i, (text, flags) in enumerate(shape.texts):
+    for i, ((text, flags), (left, rest)) in enumerate(zip(shape.texts, list_indents(shape))):
         mark = shape.text_marks[i] if i < len(shape.text_marks) else None
         if mark is None:
             out.append(StringIndent(None, 0.0, 0.0, 0.0))
             continue
-        left, rest = list_indent(mark, shape.text_sizes[_text_size_name(flags)])
         if not text:  # PowerPoint draws no mark on an empty paragraph
             out.append(StringIndent(None, left, rest, rest))
             continue

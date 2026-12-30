@@ -1319,7 +1319,7 @@ def test_a_list_is_powerpoints_own(tmp_path: pathlib.Path):
         # In the order the schema has them, after the spacing.
         assert pPr[0].tag == qn("a:lnSpc")
     assert items == [
-        (None, None, 0, 0, None), ("l", "Wingdings", 9.975, -9.975, None), ("\u00fc", "Wingdings", 45.975, -9.975, "1"),
+        (None, None, 0, 0, None), ("l", "Wingdings", 9.975, -9.975, None), ("\u00fc", "Wingdings", 19.95, -9.975, "1"),
         ("arabicPeriod", "+mj-lt", 13.545, -13.545, None), ("circleNumDbPlain", "+mj-ea", 13.545, -13.545, None),
         ("romanLcPeriod", "+mj-lt", 13.545, -13.545, None), ("arabicPeriod", "Arial", 13.545, -13.545, None)]
     # A string with no mark has none, whatever a template's text style says.
@@ -1352,7 +1352,7 @@ def test_a_list_items_place_takes_in_its_mark():
     [shape] = resolve_for_pptx(parse(src)).shapes
     metrics = PilFontMetrics()
     [(x0, _y0, x1, _y1)] = _text_rects(shape, metrics)
-    lines = metrics.line_widths("one two three four five six", ["ljust"], None, "", "ja-JP", 1.8 - (36 + 0.95 * 10.5) / 72)
+    lines = metrics.line_widths("one two three four five six", ["ljust"], None, "", "ja-JP", 1.8 - 2 * 0.95 * 10.5 / 72)
     assert len(lines) > 1
-    assert x0 == pytest.approx(-1 + 0.1 + 0.5)
+    assert x0 == pytest.approx(-1 + 0.1 + 0.95 * 10.5 / 72)
     assert x1 - x0 == pytest.approx(0.95 * 10.5 / 72 + max(lines))

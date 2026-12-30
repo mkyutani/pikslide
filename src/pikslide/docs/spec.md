@@ -554,9 +554,11 @@ box "This term" bold \
   1.29 for a number, which holds two digits. That is closer than
   PowerPoint's own buttons set it (13.5 and 18 pt, for text up to 12 pt).
   A number too wide for it has its text right after it.
-- **`level N`**, 1 to 5, after the mark's kind, indents the item 36 pt
-  (half an inch) more for each level, as PowerPoint does. The mark stays
-  the one written.
+- **`level N`**, 1 to 5, after the mark's kind, sets the item below the
+  last one before it on a shallower level: its mark goes under that item's
+  text. With none, or a level left out between them, each level is a
+  bullet's indent. That is less than PowerPoint's own 36 pt a level. The
+  mark stays the one written.
 - **Numbers** are counted by PowerPoint, in an object at a time. The count
   goes on past items of a deeper level, and starts again after anything
   else: a string with no mark, a bullet, another kind of number or an

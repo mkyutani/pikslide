@@ -45,7 +45,7 @@ written in a `.pik`; see §4.
   error. Arithmetic on a color (`primary + 1`) is an error too.
 - **New words are reserved.** The words `shape`, `image`, `include`, `alt`,
   `link`, `href`, `wrap`, `theme`, `major`, `medium`, `large`, `lighter`, `darker`,
-  `none` and `off` are ordinary reserved words: they cannot be used as variable or
+  `transparent`, `none` and `off` are ordinary reserved words: they cannot be used as variable or
   macro names. Names such as `accent1` are not among them; the prelude
   defines those as ordinary variables (§3.7). Nor are the names of points
   (`n`, `ne`, `c`, …) and `x` and `y`: each is a point or a coordinate
@@ -296,6 +296,15 @@ box "Outline"  fill bg1 stroke text1
   palette ("Lighter 40%" = `lumMod 60 / lumOff 40`; "Darker 25%" =
   `lumMod 75`); on an RGB color they are emitted as the same transforms on
   `srgbClr`.
+- **`transparent N%`** makes a fill show what is under it, from 0% (opaque)
+  to 100% (it can't be seen): PowerPoint's own Transparency, emitted as
+  `alpha`. It goes on any color, before or after a `lighter` or `darker`
+  (`fill accent2 lighter 40% transparent 30%`), and a variable can hold
+  the result. Where fills overlap, each is blended with those under it,
+  and so are the faces of a preset shape that lie on others. It is only
+  for a fill: on a `stroke`, a string's `color`, or the variables `stroke`
+  and `color`, it is an error, from a variable too. The outline and the
+  text stay opaque, and the overlap warnings are as for any fill.
 - Emitted as `schemeClr`, **never** as resolved RGB, so swapping the theme
   restyles the diagram. RGB (`0xRRGGBB`) and the CSS color names (from the
   prelude, §3.7) remain available.

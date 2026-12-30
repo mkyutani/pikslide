@@ -378,3 +378,23 @@ def test_a_bullet_whose_font_is_missing_has_a_stand_in(kind):
     _draw_bullet(ImageDraw.Draw(image), (10, 60), kind, 40, (0, 0, 0))
     x0, y0, x1, y1 = ImageChops.invert(image).getbbox()
     assert 10 <= x0 < x1 <= 10 + 40 * 0.95 and 25 <= y0 < y1 <= 62
+
+
+def test_transparent_fills_are_blended_as_powerpoint_blends_them():
+    # Issue #119: PowerPoint's own colors, from its picture of the same.
+    image = _draw("circle rad 0.6 fill accent1 transparent 50% stroke invis at (0, 0)\n"
+                  "circle rad 0.6 fill accent2 transparent 50% stroke invis at (0.6, 0)\n"
+                  "circle rad 0.6 fill accent3 transparent 30% stroke invis at (0.3, -0.55)\n"
+                  "box wid 1 ht 1 fill accent1 lighter 60% transparent 40% stroke invis at (2, 0)\n"
+                  "shape cube fill 0x808080 transparent 50% stroke invis wid 1.2 ht 1.2 at (4, 0)\n"
+                  "shape can fill 0x808080 transparent 50% stroke invis wid 1 ht 1.4 at (5.5, 0)\n"
+                  "line from (6.5, -0.6) right 1 then up 1.2 then left 1 close fill accent4 transparent 50% stroke invis\n"
+                  "shape smileyFace fill 0x808080 transparent 50% wid 1.2 ht 1.2 at (8.4, 0)\n")
+    for (x, y), color in {
+        (-0.4, 0.1): (167, 192, 222), (0.3, 0.35): (179, 136, 150), (0.3, -0.15): (162, 172, 107),
+        (0.3, -0.95): (185, 207, 138), (1.6, 0.3): (213, 225, 239),
+        (3.8, -0.2): (191, 191, 191), (3.9, 0.5): (204, 204, 204), (4.5, 0.1): (179, 179, 179),
+        (5.5, 0.6): (217, 217, 217), (7, 0): (191, 177, 208),
+        (8.2, 0.2): (147, 147, 147),  # an eye, over the face
+    }.items():
+        assert _at(image, -0.75, 0.85, x, y) == pytest.approx(color, abs=1), (x, y)

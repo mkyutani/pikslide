@@ -195,17 +195,18 @@ define funnel5 {
 #: venn2 venn3 | two or three overlapping circles, with a word where they all overlap
 #: P: venn3(NAME, NAME, NAME, OVERLAP)
 #: Two circles side by side, or three in a triangle, the first at the left
-#: (top left), as big as figwid and fight allow. Each NAME is a text's
-#: strings and attributes, in its circle's own part; OVERLAP is the text
-#: where all of them overlap. The parts: S1 ... the circles, T1 ... their
-#: names, and C, the overlap's text.
+#: (top left), as big as figwid and fight allow, in transparent fills that
+#: are darker where they overlap. Each NAME is a text's strings and
+#: attributes, in its circle's own part; OVERLAP is the text where all of
+#: them overlap. The parts: S1 ... the circles, T1 ... their names, and C,
+#: the overlap's text.
 #: EXAMPLE
 #: include "figures.pik"
 #: P: venn3("Will", "Can", "Must", "Calling" bold)
 define venn2 {
   [
-    S1: circle diameter min(fight, figwid*0.6) stroke primary at (min(fight, figwid*0.6)*-0.3, min(fight, figwid*0.6)*0)
-    S2: circle diameter min(fight, figwid*0.6) stroke primary behind S1 at (min(fight, figwid*0.6)*0.3, min(fight, figwid*0.6)*0)
+    S1: circle diameter min(fight, figwid*0.6) fill primary transparent 80% stroke primary at (min(fight, figwid*0.6)*-0.3, min(fight, figwid*0.6)*0)
+    S2: circle diameter min(fight, figwid*0.6) fill primary transparent 80% stroke primary behind S1 at (min(fight, figwid*0.6)*0.3, min(fight, figwid*0.6)*0)
     T1: text $1 at (min(fight, figwid*0.6)*-0.5, min(fight, figwid*0.6)*0)
     T2: text $2 at (min(fight, figwid*0.6)*0.5, min(fight, figwid*0.6)*0)
     C: text $3 at (0, 0)
@@ -213,9 +214,9 @@ define venn2 {
 }
 define venn3 {
   [
-    S1: circle diameter min(fight*0.65, figwid*0.4) stroke primary at (min(fight*0.65, figwid*0.4)*-0.2511, min(fight*0.65, figwid*0.4)*0.145)
-    S2: circle diameter min(fight*0.65, figwid*0.4) stroke primary behind S1 at (min(fight*0.65, figwid*0.4)*0.2511, min(fight*0.65, figwid*0.4)*0.145)
-    S3: circle diameter min(fight*0.65, figwid*0.4) stroke primary behind S2 at (min(fight*0.65, figwid*0.4)*0, min(fight*0.65, figwid*0.4)*-0.29)
+    S1: circle diameter min(fight*0.65, figwid*0.4) fill primary transparent 80% stroke primary at (min(fight*0.65, figwid*0.4)*-0.2511, min(fight*0.65, figwid*0.4)*0.145)
+    S2: circle diameter min(fight*0.65, figwid*0.4) fill primary transparent 80% stroke primary behind S1 at (min(fight*0.65, figwid*0.4)*0.2511, min(fight*0.65, figwid*0.4)*0.145)
+    S3: circle diameter min(fight*0.65, figwid*0.4) fill primary transparent 80% stroke primary behind S2 at (min(fight*0.65, figwid*0.4)*0, min(fight*0.65, figwid*0.4)*-0.29)
     T1: text $1 at (min(fight*0.65, figwid*0.4)*-0.433, min(fight*0.65, figwid*0.4)*0.25)
     T2: text $2 at (min(fight*0.65, figwid*0.4)*0.433, min(fight*0.65, figwid*0.4)*0.25)
     T3: text $3 at (min(fight*0.65, figwid*0.4)*0, min(fight*0.65, figwid*0.4)*-0.5)

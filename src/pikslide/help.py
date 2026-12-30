@@ -238,7 +238,7 @@ ENTRIES: tuple[Entry, ...] = (
           body="Fills the object's interior: on a line, only a closed one (`close`), and "
                "on one that isn't, it's an error. Assigned as a variable, it sets the default "
                "for later objects, closed lines too.", example="box fill accent1 lighter 60%",
-          sections=(("COLORS", "{colors}"),), see=("colors", "theme"), group="attribute",
+          sections=(("COLORS", "{colors}"),), see=("colors", "theme", "transparent"), group="attribute",
           defaults=("fill",)),
     Entry(("color",), "a string's color; as a variable, the default text color",
           synopsis=('"string" color COLOR', "color = COLOR"),
@@ -274,7 +274,14 @@ ENTRIES: tuple[Entry, ...] = (
     Entry(("lighter", "darker"), "a lighter or darker tint of a color",
           synopsis=("COLOR lighter N%", "COLOR darker N%"),
           body="A tint (lighter) or shade (darker) of a color, as PowerPoint's own "
-               "theme color variants.", example="box fill accent1 lighter 60%", see=("colors",)),
+               "theme color variants.", example="box fill accent1 lighter 60%", see=("colors", "transparent")),
+    Entry(("transparent",), "a fill that shows what is under it", synopsis=("fill COLOR transparent N%",),
+          body="0% is opaque, 100% can't be seen, as PowerPoint's own Transparency. It goes with lighter "
+               "or darker, and in a variable, but only on a fill: on a stroke or a string's color, it's an "
+               "error.",
+          example="A: circle fill accent1 transparent 50%\n"
+                  "circle fill accent2 transparent 50% behind A at A + (0.3, 0)",
+          see=("fill", "lighter", "behind")),
     Entry(("none", "off"), "no color", synopsis=("fill none", "stroke off"),
           body="The no-color value: no fill, or no stroke.", see=("colors",)),
 
@@ -933,6 +940,7 @@ def _theme_color_lines(style: _Style) -> list[str]:
         rgb = builtin[value.split('"')[1]]
         lines.append(f"  {style.swatch(rgb)}{name:<10} {value:<18} 0x{rgb:06x}")
     return lines + ["  theme \"SLOT\"  any OOXML scheme color; COLOR lighter N% / darker N% for tints",
+                    "  a fill: COLOR transparent N%, to show what is under it",
                     "  none, off    no color"]
 
 
@@ -1239,6 +1247,7 @@ _LLM_BODIES = {
     "theme": "SLOT = OOXML scheme color (accent1-6, tx1, tx2, bg1, bg2, hlink, folHlink, ...); usual ones are "
              "variables too (COLORS).",
     "lighter": "",
+    "transparent": "0% opaque, 100% unseen. Fills only, with or without lighter/darker.",
     "none": "",
     "above": "String attribute, stacking with others there. N above P: a position that far above P.",
     "aligned": "All labels, never upside down; above/below on either side of the line, ljust/rjust from its "

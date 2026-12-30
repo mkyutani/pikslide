@@ -324,7 +324,10 @@ for it. `thickness`, `thick`, `thin`, `solid`, `invis`, `dashed` and
 value           ::= STRING
                    | color-value
 
-color-value     ::= color-base [ ( "lighter" | "darker" ) expr "%" ]
+color-value     ::= color-base { color-mod }         (* at most one of each kind *)
+
+color-mod       ::= ( "lighter" | "darker" ) expr "%"
+                   | "transparent" expr "%"          (* a fill's only *)
 
 color-base      ::= "theme" STRING
                    | "none" | "off"
@@ -336,7 +339,7 @@ rvalue          ::= expr                             (* a color name is an ID *)
 A color is a value of its own type, distinct from a number. It is a hex
 literal (`0xff0000`), a theme color (`theme "accent1"`), `none` or `off`, or
 the value of a variable that holds one. `lighter` and `darker` apply to any
-color. The names of the theme's slots (`accent1`, `text1`, …) are ordinary
+color, and so does `transparent`, for a fill. The names of the theme's slots (`accent1`, `text1`, …) are ordinary
 variables defined by the prelude, not words of the language: the language has
 only `theme`, which takes a slot name as a string, so the set of slots is data
 ([spec.md](spec.md) §3.3).
@@ -450,7 +453,7 @@ names. Written as one, a reserved word is an error that says so:
 | `major`, `medium`, `large` | string attributes |
 | `stroke` | the stroke attribute group, and the default line color |
 | `theme` | builds a theme color from a slot name, `theme "accent1"` |
-| `lighter`, `darker` | color modifiers |
+| `lighter`, `darker`, `transparent` | color modifiers |
 | `none`, `off` | the *no color* value |
 
 `mono` and `monospace` are reserved too, and used by no rule: pikslide
@@ -493,6 +496,8 @@ Semantic constraints the grammar cannot express (each is an error):
 - `stroke` on an object that draws no line (`text`, `image`, `move`, a
   `[ … ]` block), and an empty `stroke`;
 - arithmetic on a color (`primary + 1`);
+- `transparent` outside 0% to 100%, and a transparent color, one a variable
+  holds too, on anything but a fill;
 - a `preset-name` that is not a known OOXML preset geometry;
 - a `theme` string that names no known slot;
 - an unknown color name;

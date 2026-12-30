@@ -875,6 +875,18 @@ def _apply_color(color_format, color: Color) -> None:
         color_format.brightness = b
 
 
+def _apply_fill(fill_format, color: Color) -> None:
+    """Fill with `color`, `transparent` too (issue #119): the `a:alpha` that
+    PowerPoint's own Transparency writes, which python-pptx has no API
+    for, after the brightness's transforms."""
+    fill_format.solid()
+    _apply_color(fill_format.fore_color, color)
+    if color.transparency:
+        opaque = round((1.0 - color.transparency) * 100000)
+        [value] = fill_format._xPr.find(qn("a:solidFill"))
+        value.append(parse_xml(f'<a:alpha {nsdecls("a")} val="{opaque}"/>'))
+
+
 _MIN_SLIDE_SIDE_IN = 1.0  # PowerPoint refuses a slide smaller than 1in on either side
 
 
@@ -1301,8 +1313,7 @@ def _add_block_shape(container, shape: Shape, tf: _Transform, name: str):
         if shape.fill is None:
             pptx_shape.fill.background()
         else:
-            pptx_shape.fill.solid()
-            _apply_color(pptx_shape.fill.fore_color, shape.fill)
+            _apply_fill(pptx_shape.fill, shape.fill)
         _apply_line_style(pptx_shape.line, shape)
 
     _apply_text(pptx_shape, shape)
@@ -1354,8 +1365,7 @@ def _add_line_shape(container, shape: Shape, tf: _Transform, name: str):
         freeform.name = name
         if shape.closed and shape.fill is not None:
             # Filled as any closed shape is (issue #53): an open line, never.
-            freeform.fill.solid()
-            _apply_color(freeform.fill.fore_color, shape.fill)
+            _apply_fill(freeform.fill, shape.fill)
         else:
             freeform.fill.background()
         _apply_line_style(freeform.line, shape)

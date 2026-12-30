@@ -57,7 +57,7 @@ P: funnel4("Visitors", "Leads", "Trials", "Customers" bold)
 
 ## `venn2` … `venn3`
 
-Two or three overlapping circles, with a word where they all overlap. Two circles side by side, or three in a triangle, the first at the left (top left), as big as figwid and fight allow. Each NAME is a text's strings and attributes, in its circle's own part; OVERLAP is the text where all of them overlap. The parts: S1 ... the circles, T1 ... their names, and C, the overlap's text.
+Two or three overlapping circles, with a word where they all overlap. Two circles side by side, or three in a triangle, the first at the left (top left), as big as figwid and fight allow, in transparent fills that are darker where they overlap. Each NAME is a text's strings and attributes, in its circle's own part; OVERLAP is the text where all of them overlap. The parts: S1 ... the circles, T1 ... their names, and C, the overlap's text.
 
 ```pikslide
 include "figures.pik"

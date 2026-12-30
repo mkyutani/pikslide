@@ -77,6 +77,11 @@ _STRING_ATTR_NAME = {
 # The object-level justification (docs/spec.md SS3.1): all strings at once.
 _JUSTIFY_NAME = {TokType.LJUST: "ljust", TokType.RJUST: "rjust"}
 
+# Where in the text area its strings go up and down (docs/spec.md SS3.3).
+# Edge names too: after a dot, before `of` and after `with`, each of
+# which takes its own.
+_ANCHOR_NAME = {TokType.TOP: "top", TokType.BOTTOM: "bottom"}
+
 # Reserved words no rule uses, each an error wherever an attribute can
 # stand (docs/grammar.md, Reserved words): reserved, so that it can come
 # back, doing what it says, without breaking a diagram.
@@ -366,11 +371,12 @@ class Parser:
         seen_at = False
         seen_link = False
         justify: str | None = None
+        anchor: str | None = None
         while True:
             t = self.peek()
             # Semantic errors, reported where the second one is written:
-            # one position per object, one target to link to, and one side
-            # to justify to.
+            # one position per object, one target to link to, one side to
+            # justify to, and one end to set the text at.
             if t is not None and t.type == TokType.AT:
                 if seen_at:
                     self._error("an object can have only one 'at'")
@@ -384,6 +390,11 @@ class Parser:
                 if justify is not None and justify != name:
                     self._error("'ljust' and 'rjust' cannot both be given")
                 justify = name
+            if t is not None and t.type in _ANCHOR_NAME:
+                name = _ANCHOR_NAME[t.type]
+                if anchor is not None and anchor != name:
+                    self._error("'top' and 'bottom' cannot both be given")
+                anchor = name
             # A string is never an attribute's argument here (`alt`, `link`,
             # `href`, `theme` and `image` take theirs themselves): it's a
             # line of text.
@@ -449,6 +460,10 @@ class Parser:
         if tt in _JUSTIFY_NAME:
             self.advance()
             return ast.Justify(_JUSTIFY_NAME[tt])
+
+        if tt in _ANCHOR_NAME:
+            self.advance()
+            return ast.Anchor(_ANCHOR_NAME[tt])
 
         if tt == TokType.GO:
             self.advance()

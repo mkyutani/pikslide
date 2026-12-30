@@ -992,3 +992,22 @@ def test_aligned_is_an_attribute():
     # issue #54
     doc = parse('arrow "a" above from (0, 0) to (1, 1) aligned\n')
     assert doc.statements[0].attributes[-1] == ast.BoolProperty("aligned")
+
+
+@pytest.mark.parametrize("src", [
+    # Issue #116: wherever an attribute can start, after an argument too.
+    'box "a"', 'box "a" bold', 'box "a" color accent1', "box fill accent1", "box wid 2", "box wid 50%",
+    "box at A", "box with .n at A.s", "box with top at A.bottom", "box same", "box ljust", "box stroke dashed",
+])
+@pytest.mark.parametrize("name", ["top", "bottom"])
+def test_top_and_bottom_are_object_attributes(src, name):
+    [without] = parse(src + "\n").statements
+    [stmt] = parse(f"{src} {name}\n").statements
+    assert stmt.attributes == without.attributes + [ast.Anchor(name)]
+
+
+def test_top_and_bottom_are_still_edges():
+    doc = parse("box with top at A.bottom\nbox with .bottom at top of A\n")
+    assert not any(isinstance(a, ast.Anchor) for stmt in doc.statements for a in stmt.attributes)
+    with pytest.raises(PikSyntaxError, match="'top' and 'bottom' cannot both be given"):
+        parse('box "a" top bottom\n')

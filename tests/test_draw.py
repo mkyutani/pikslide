@@ -16,7 +16,9 @@ from pptx.opc.constants import RELATIONSHIP_TYPE as RT
 from pikslide.draw import _dashes, _pixels, _wrap, draw
 from pikslide.fonts import installed_fonts
 from pikslide.pik import parse
-from pikslide.pptx_writer import FontRun, resolve_for_pptx
+from pikslide.pik.layout import preset_of
+from pikslide.pik.text_area import text_rect
+from pikslide.pptx_writer import FontRun, PilFontMetrics, _text_rects, resolve_for_pptx
 
 DOCS = pathlib.Path(__file__).parent.parent / "docs"
 
@@ -327,3 +329,37 @@ def test_docs_pictures_are_drawn_as_powerpoint_drew_them(pik: pathlib.Path):
     worst = max(ImageStat.Stat(diff.crop((x, y, x + 40, y + 40))).mean[0]
                 for x in range(0, diff.width, 40) for y in range(0, diff.height, 40))
     assert worst < 22
+
+
+@pytest.mark.parametrize("src", [
+    'box "one" "two" small {} wid 1 ht 1',
+    'box "one two three four five" wrap {} wid 0.8 ht 1.5',
+    'box "a" "b" "c" "d" {} wid 1 ht 0.3',  # taller than the box
+    'diamond "one" {} wid 1.5 ht 1.4',
+    'cylinder "one" {} wid 1 ht 1.2',
+    'oval "one" {} wid 1 ht 1.4',
+    'shape downArrowCallout "one" {} wid 1.2 ht 1.2',
+    'shape triangle "one" {} wid 1.4 ht 1.4 flipV',
+])
+@pytest.mark.parametrize("name", ["top", "bottom"])
+def test_text_at_the_top_or_the_bottom_is_drawn_where_the_warnings_take_it_to_be(src, name):
+    # Issue #116: vmargin in from the end of the text area, checked in
+    # PowerPoint; too tall for it, running out at the other end.
+    [shape] = resolve_for_pptx(parse(src.format(name) + "\n")).shapes
+    metrics = PilFontMetrics()
+    rects = _text_rects(shape, metrics)
+    top, bottom = shape.cy + shape.h / 2 - rects[0][3], shape.cy + shape.h / 2 - rects[-1][1]
+    left, t, right, b = text_rect(preset_of(shape), shape.w, shape.h, {"adj": 50000} if shape.kind == "oval" else {})
+    at_top = name == "top"
+    if shape.flip_v:
+        t, b, at_top = shape.h - b, shape.h - t, not at_top
+    if at_top:
+        assert top == pytest.approx(t + 0.05)
+    else:
+        assert bottom == pytest.approx(b - 0.05)
+    # The text drawn in red: the middle of its ink, below the outline's top.
+    image = _draw("color = 0xff0000\n" + src.format(name) + "\n")
+    red, _green, blue = image.split()
+    outline = red.point(lambda v: 255 if v < 100 else 0).getbbox()
+    ink = ImageChops.subtract(red, blue).point(lambda v: 255 if v > 150 else 0).getbbox()
+    assert ((ink[1] + ink[3]) / 2 - outline[1]) / 200 == pytest.approx((top + bottom) / 2, abs=0.06)

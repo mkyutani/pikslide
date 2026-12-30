@@ -263,6 +263,7 @@ attribute       ::= numprop relexpr
                    | "to" position
                    | boolprop
                    | "ljust" | "rjust"
+                   | "top" | "bottom"                (* objects with text *)
                    | "aligned"                       (* a line of one segment *)
                    | arrowdir
                    | ( "start" | "end" ) arrowhead [ "small" | "large" ]   (* lines only *)
@@ -467,6 +468,9 @@ Semantic constraints the grammar cannot express (each is an error):
   `href` whose target is empty, or starts with `#` but is no slide
   ([spec.md](spec.md) §3.9);
 - both `ljust` and `rjust` on one object;
+- both `top` and `bottom` on one object, and either on an object with no
+  text inside it (a line, an image, a block, a `dot`, a `move`), with
+  `vertical` or with an `above` or `below` string;
 - `aligned` on anything but a `line`, an `arrow` or a `move` of one
   segment;
 - a second `color` or `href` on one string;
@@ -571,7 +575,11 @@ center.
 `ljust` and `rjust` are object attributes instead, applying to all of
 the object's strings: `ljust` aligns them left, `margin` in from the
 object's left side (a line's: from its left end), and on a `text` with
-`at P` puts the text's left edge at P; `rjust` mirrors it.
+`at P` puts the text's left edge at P; `rjust` mirrors it. `top` and
+`bottom`, on an object with text inside it, set them all at the top or
+the bottom of its text area, not in its middle ([spec.md](spec.md)
+§3.3). They are edges' names too, and an edge wherever one can stand:
+after a dot, before `of` and after `with`.
 
 `aligned`, on a line of one segment, turns all of its labels to its
 direction, about each label's center, never upside down (between -90

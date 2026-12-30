@@ -53,6 +53,7 @@ from .pik.layout import (
     _text_area_height,
     _text_area_width,
     _text_size_name,
+    anchored_top,
     arc_control_point,
     arrowheads,
     assign_text_slots,
@@ -947,7 +948,7 @@ def _apply_text(pptx_shape, shape: Shape) -> None:
     if shape.vertical:
         # East Asian vertical text (issue #36): PowerPoint's 縦書き.
         tf._bodyPr.set("vert", "eaVert")
-    tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+    tf.vertical_anchor = {"top": MSO_ANCHOR.TOP, "bottom": MSO_ANCHOR.BOTTOM}.get(shape.anchor, MSO_ANCHOR.MIDDLE)
     # The insets are `margin` at the sides and `vmargin` at the top and
     # bottom (docs/spec.md SS3.3), which _autosize_text() already added to
     # a `fit` box's size -- not PowerPoint's own defaults.
@@ -1485,8 +1486,8 @@ def _text_rects(shape: Shape, metrics: PilFontMetrics) -> list[tuple[float, floa
     """Where each of `shape.texts` is drawn, as (x0, y0, x1, y1) in pik
     space (y up), one rectangle per string, as wide as the string itself:
     a line's labels in their boxes (_line_label_rects()), an image's text
-    centred on it, and any other object's in its text frame, middle-
-    anchored and inset as _apply_text() sets it. Text that wraps is taken
+    centred on it, and any other object's in its text frame, anchored
+    and inset as _apply_text() sets it. Text that wraps is taken
     as one line the width of its frame, but with `wrap` as its lines."""
     if not shape.texts:
         return []
@@ -1536,7 +1537,10 @@ def _text_rects(shape: Shape, metrics: PilFontMetrics) -> list[tuple[float, floa
     if split > 0:
         slots = assign_text_slots(shape.texts)
         first_below = next(i for i, slot in enumerate(slots) if slot.startswith("below"))
-    top = shape.cy + (0.0 if image else shape.text_dy) + (sum(heights) + split) / 2
+    if shape.anchor is not None:
+        top = anchored_top(shape, sum(heights))
+    else:
+        top = shape.cy + (0.0 if image else shape.text_dy) + (sum(heights) + split) / 2
     out = []
     for i, ((_text, flags), w, h) in enumerate(zip(shape.texts, widths, heights)):
         if i == first_below:

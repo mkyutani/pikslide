@@ -1285,3 +1285,19 @@ def test_wrap_wraps_in_powerpoint_and_takes_up_its_lines(tmp_path: pathlib.Path)
     assert result.shapes[0].h == pytest.approx(len(widths) * metrics.line_height() + 0.1)
     [(x0, y0, x1, y1)] = _text_rects(result.shapes[0], metrics)
     assert (x1 - x0, y1 - y0) == pytest.approx((max(widths), len(widths) * metrics.line_height()))
+
+
+def test_top_and_bottom_are_powerpoints_anchors(tmp_path: pathlib.Path):
+    # Issue #116.
+    prs = render('box "a" top\nbox "a"\nbox "a" bottom\ntext "a" wid 1 ht 1 top\n', tmp_path)
+    anchors = [s.text_frame._bodyPr.get("anchor") for s in prs.slides[0].shapes]
+    assert anchors == ["t", "ctr", "b", "t"]
+
+
+def test_text_at_the_top_is_clear_of_an_object_at_the_middle():
+    src = 'A: box "Title" {} wid 2 ht 2\nB: box "in it" fit at A\n'
+
+    def warned(name: str) -> bool:
+        return any("A" in w.objects for w in resolve_for_pptx(parse(src.format(name))).warnings)
+
+    assert (warned(""), warned("top"), warned("bottom")) == (True, False, False)

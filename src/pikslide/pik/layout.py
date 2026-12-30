@@ -1640,12 +1640,13 @@ def _wrapped_height(shape: Shape, width: float, ctx: _Ctx) -> float:
 # Lists: `bullet` and `number` on a string (issue #118)
 # ---------------------------------------------------------------------------
 
-# How far, in points, PowerPoint's Bullets and Numbering buttons set an
-# item's text from its mark, by the text's size: up to this many points,
-# a bullet's, a number's (checked: PowerPoint 16, from 8 to 54 pt).
-_LIST_INDENTS = ((12.0, 13.5, 18.0), (18.0, 22.5, 27.0), (25.0, 27.0, 36.0), (35.0, 36.0, 40.5), (47.0, 45.0, 58.5),
-                 (math.inf, 54.0, 72.0))
-# How much further in each level is (checked: its Increase List Level).
+# How far an item's text is from its mark's left, a bullet's and a
+# number's, in its text's size: closer than PowerPoint's own buttons set
+# it, 13.5 and 18 pt up to 12 pt text, which leaves too wide a gap at a
+# diagram's sizes (issue #122). A number of two digits still fits.
+_LIST_INDENT = {"bullet": 0.95, "number": 1.29}
+# How much further in each level is, in points (checked: PowerPoint's
+# Increase List Level).
 _LEVEL_INDENT = 36.0
 
 _ROMAN = ((1000, "m"), (900, "cm"), (500, "d"), (400, "cd"), (100, "c"), (90, "xc"), (50, "l"), (40, "xl"),
@@ -1666,13 +1667,9 @@ class StringIndent(NamedTuple):
 
 def list_indent(mark: ast.ListMark, size: float) -> tuple[float, float]:
     """Where an item's mark and its text go, in inches from the text
-    area's left, its text `size` inches: as PowerPoint sets a list made
-    with its own buttons."""
-    points = round(size * 72.0, 3)
-    hanging = next(bullet if mark.kind == "bullet" else number
-                   for limit, bullet, number in _LIST_INDENTS if points <= limit)
-    left = _LEVEL_INDENT * (mark.level - 1)
-    return left / 72.0, (left + hanging) / 72.0
+    area's left, its text `size` inches."""
+    left = _LEVEL_INDENT / 72.0 * (mark.level - 1)
+    return left, left + _LIST_INDENT[mark.kind] * size
 
 
 def _number_text(style: str, n: int) -> str:

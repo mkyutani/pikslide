@@ -1315,11 +1315,11 @@ def test_numbers_are_written_as_powerpoint_writes_them(kind, n, text):
 
 
 @pytest.mark.parametrize("mark, medium, points", [
-    # What PowerPoint's own buttons set (checked).
-    ("bullet", 9, (0, 13.5)), ("number", 12, (0, 18)), ("bullet level 3", 10.5, (72, 85.5)),
-    ("number level 5", 10.5, (144, 162)), ("bullet", 12.5, (0, 22.5)), ("number", 18, (0, 27)), ("bullet", 24, (0, 27)),
+    # In proportion to the text (issue #122); a level as PowerPoint sets it.
+    ("bullet", 10, (0, 9.5)), ("number", 10, (0, 12.9)), ("bullet", 20, (0, 19)),
+    ("bullet level 3", 10, (72, 81.5)), ("number level 5", 10, (144, 156.9)),
 ])
-def test_an_item_is_indented_as_powerpoint_indents_it(mark, medium, points):
+def test_an_item_is_indented_by_its_level_and_its_texts_size(mark, medium, points):
     shape = layout(f'medium = {medium}pt; box "x" {mark} ljust\n').shapes[0]
     [indent] = string_indents(_Flat(), shape)
     assert (indent.left * 72, indent.rest * 72) == pytest.approx(points)
@@ -1328,20 +1328,21 @@ def test_an_item_is_indented_as_powerpoint_indents_it(mark, medium, points):
 def test_fit_and_wrap_make_room_for_a_lists_indent():
     plain, item = (resolve_layout(parse(f'box "0123456789" {mark} ljust fit\n'), metrics=_Flat()).shapes[0]
                    for mark in ("", "bullet level 2"))
-    assert item.w - plain.w == pytest.approx(49.5 / 72) and item.h == pytest.approx(plain.h)
-    # 1.8 less the indent, 0.1875, holds 16 characters of 20.
+    assert item.w - plain.w == pytest.approx((36 + 0.95 * 10.5) / 72) and item.h == pytest.approx(plain.h)
+    # 1.8 less the indent, 0.139, holds 16 characters of 20.
     plain, item = (resolve_layout(parse(f'box "{"0" * 18}" {mark} ljust wrap width 2\n'), metrics=_Flat()).shapes[0]
                    for mark in ("", "bullet"))
     assert item.h - plain.h == pytest.approx(0.2)
 
 
 def test_a_number_too_wide_for_its_indent_has_its_text_right_after_it():
-    shape = layout('box "x" number ljust\n').shapes[0]
+    # At 12 pt, an indent of 0.215 in, and 0.1 in to a character.
+    shape = layout('medium = 12pt; box "x" number ljust\n').shapes[0]
     narrow, = string_indents(_Flat(), shape)
-    assert narrow.first == narrow.rest == pytest.approx(0.25)
-    shape = layout(_numbered(*["number roman"] * 8) + "\n").shapes[0]
+    assert narrow.first == narrow.rest == pytest.approx(0.215)
+    shape = layout("medium = 12pt; " + _numbered(*["number roman"] * 8) + "\n").shapes[0]
     wide = string_indents(_Flat(), shape)[-1]  # viii.
-    assert (wide.first, wide.rest) == pytest.approx((0.5, 0.25))
+    assert (wide.first, wide.rest) == pytest.approx((0.5, 0.215))
 
 
 @pytest.mark.parametrize("src, message", [
@@ -1368,4 +1369,4 @@ def test_a_list_item_too_wide_with_its_indent_is_a_warning():
     src = 'B: box "0123456789" {} ljust width 1.3\n'
     assert resolve_layout(parse(src.format("")), metrics=_Flat()).warnings == []
     [warning] = resolve_layout(parse(src.format("bullet")), metrics=_Flat()).warnings
-    assert "text overflows the usable width (1.19 in > 1.10 in)" in warning.message
+    assert "text overflows the usable width (1.14 in > 1.10 in)" in warning.message

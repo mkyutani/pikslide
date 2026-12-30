@@ -536,7 +536,7 @@ box "This term" bold \
 
 | Written | Mark |
 |---|---|
-| `bullet` | • |
+| `bullet` | ● |
 | `bullet circle`, `bullet square`, `bullet box` | ○, ■, □ |
 | `bullet diamond`, `bullet arrow`, `bullet check` | ❖, ➢, ✓ |
 | `number`, `number paren` | 1., 1) |
@@ -544,15 +544,16 @@ box "This term" bold \
 | `number alpha`, `number roman` | a., i. |
 
 - They are string attributes, so a heading among the items goes without.
-  The marks are the characters and fonts of PowerPoint's own menus, but
-  for `bullet box`, a plain square where the menu's has a shadow, in the
-  text's color and size; numbers are in the theme's heading font, as
+  The marks are in the text's color. The bullets are Wingdings' own, those
+  of PowerPoint's menu but for the round and square ones, which there are
+  small, low or shadowed. ○ and □ are 70% of the text's size, the others
+  80%. Numbers are in the text's size and the theme's heading font, as
   PowerPoint sets them, or in the `typeface` if one is set.
 - **The indent** hangs: a line that wraps starts under the text, not under
-  the mark. It is the one PowerPoint's own buttons set (checked): for text
-  up to 12 pt, 13.5 pt for a bullet and 18 pt for a number; up to 18 pt,
-  22.5 and 27 pt; and more above. A number too wide for it has its text
-  right after it.
+  the mark: 0.95 of the text's size from the mark's left for a bullet, and
+  1.29 for a number, which holds two digits. That is closer than
+  PowerPoint's own buttons set it (13.5 and 18 pt, for text up to 12 pt).
+  A number too wide for it has its text right after it.
 - **`level N`**, 1 to 5, after the mark's kind, indents the item 36 pt
   (half an inch) more for each level, as PowerPoint does. The mark stays
   the one written.

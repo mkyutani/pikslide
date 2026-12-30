@@ -1315,22 +1315,28 @@ def test_a_list_is_powerpoints_own(tmp_path: pathlib.Path):
         what = pPr[-1]
         font = pPr.find(qn("a:buFont"))
         items.append((what.get("char") or what.get("type"), None if font is None else font.get("typeface"),
-                      int(pPr.get("marL")) / 12700, int(pPr.get("indent")) / 12700, pPr.get("lvl")))
+                      round(int(pPr.get("marL")) / 12700, 3), round(int(pPr.get("indent")) / 12700, 3), pPr.get("lvl")))
         # In the order the schema has them, after the spacing.
         assert pPr[0].tag == qn("a:lnSpc")
     assert items == [
-        (None, None, 0, 0, None), ("\u2022", "Arial", 13.5, -13.5, None), ("\u00fc", "Wingdings", 49.5, -13.5, "1"),
-        ("arabicPeriod", "+mj-lt", 18, -18, None), ("circleNumDbPlain", "+mj-ea", 18, -18, None),
-        ("romanLcPeriod", "+mj-lt", 18, -18, None), ("arabicPeriod", "Arial", 18, -18, None)]
+        (None, None, 0, 0, None), ("l", "Wingdings", 9.975, -9.975, None), ("\u00fc", "Wingdings", 45.975, -9.975, "1"),
+        ("arabicPeriod", "+mj-lt", 13.545, -13.545, None), ("circleNumDbPlain", "+mj-ea", 13.545, -13.545, None),
+        ("romanLcPeriod", "+mj-lt", 13.545, -13.545, None), ("arabicPeriod", "Arial", 13.545, -13.545, None)]
     # A string with no mark has none, whatever a template's text style says.
     assert first.text_frame.paragraphs[0]._p.pPr[-1].tag == qn("a:buNone")
 
 
-def test_a_box_bullet_is_a_plain_square(tmp_path: pathlib.Path):
-    # Issue #122: Wingdings' "o", not the menu's own "q", which has a shadow.
-    [shape] = render('box "a" bullet box ljust fit\n', tmp_path).slides[0].shapes
+@pytest.mark.parametrize("mark, char, size", [
+    ("bullet", "l", "80000"), ("bullet circle", "\u00a1", "70000"), ("bullet square", "n", "80000"),
+    ("bullet box", "o", "70000"), ("bullet check", "\u00fc", "80000"), ("number", None, None),
+])
+def test_a_bullet_is_smaller_than_its_text(mark, char, size, tmp_path: pathlib.Path):
+    # Issue #122: Wingdings' plain circles and squares, not the menu's own.
+    [shape] = render(f'box "a" {mark} ljust fit\n', tmp_path).slides[0].shapes
     pPr = shape.text_frame.paragraphs[0]._p.pPr
-    assert (pPr.find(qn("a:buFont")).get("typeface"), pPr.find(qn("a:buChar")).get("char")) == ("Wingdings", "o")
+    bullet, percent = pPr.find(qn("a:buChar")), pPr.find(qn("a:buSzPct"))
+    assert (bullet.get("char") if bullet is not None else None) == char
+    assert (percent.get("val") if percent is not None else None) == size
 
 
 def test_a_lists_missing_mark_font_is_no_warning():
@@ -1346,7 +1352,7 @@ def test_a_list_items_place_takes_in_its_mark():
     [shape] = resolve_for_pptx(parse(src)).shapes
     metrics = PilFontMetrics()
     [(x0, _y0, x1, _y1)] = _text_rects(shape, metrics)
-    lines = metrics.line_widths("one two three four five six", ["ljust"], None, "", "ja-JP", 1.8 - 49.5 / 72)
+    lines = metrics.line_widths("one two three four five six", ["ljust"], None, "", "ja-JP", 1.8 - (36 + 0.95 * 10.5) / 72)
     assert len(lines) > 1
     assert x0 == pytest.approx(-1 + 0.1 + 0.5)
-    assert x1 - x0 == pytest.approx(13.5 / 72 + max(lines))
+    assert x1 - x0 == pytest.approx(0.95 * 10.5 / 72 + max(lines))

@@ -53,6 +53,7 @@ from .pik.layout import (
 from .pik.outline import outline
 from .pik.text_area import text_rect
 from .pptx_writer import (
+    _BULLETS,
     _LINE_PITCH,
     FontRun,
     PilFontMetrics,
@@ -599,7 +600,7 @@ class _TextLine:
             at = px((left, self.top + self.baseline))
             if isinstance(mark, str):
                 right, _ = px((left + self.pitch / _LINE_PITCH, self.top))
-                _draw_bullet(draw, at, mark, right - at[0], self.color)
+                _draw_bullet(draw, at, mark, (right - at[0]) * _BULLETS[mark][2] / 100, self.color)
             else:
                 _draw_run(draw, at, mark, self.color, round(mark.font.size * _EMBOLDEN / 2) if mark.embolden else 0)
         x, y = px((self.x, self.top + self.baseline))
@@ -720,20 +721,20 @@ def _draw_run(draw: ImageDraw.ImageDraw, xy: tuple[float, float], run: FontRun, 
 
 def _draw_bullet(draw: ImageDraw.ImageDraw, xy: tuple[float, float], kind: str, size: float, fill) -> None:
     """A stand-in for a list's bullet whose font (Wingdings, say) isn't
-    installed: much the same, where the font has it, its text `size`
-    pixels, its line's baseline from `xy`."""
+    installed: much the same, where the font has it, `size` pixels to the
+    em, its line's baseline from `xy`."""
     def at(*points: Point) -> list[Point]:  # in ems, y up
         return [(xy[0] + x * size, xy[1] - y * size) for x, y in points]
 
     thin = max(1, round(size * 0.06))
     if kind == "":
-        draw.ellipse(at((0.05, 0.5), (0.3, 0.25)), fill=fill)
+        draw.ellipse(at((0.08, 0.65), (0.66, 0.07)), fill=fill)
     elif kind == "circle":
-        draw.ellipse(at((0.06, 0.47), (0.52, 0.01)), outline=fill, width=thin)
+        draw.ellipse(at((0.08, 0.72), (0.8, 0.0)), outline=fill, width=thin)
     elif kind == "square":
-        draw.rectangle(at((0.06, 0.5), (0.4, 0.16)), fill=fill)
+        draw.rectangle(at((0.08, 0.65), (0.66, 0.07)), fill=fill)
     elif kind == "box":
-        draw.rectangle(at((0.06, 0.68), (0.72, 0.02)), outline=fill, width=thin)
+        draw.rectangle(at((0.08, 0.72), (0.8, 0.0)), outline=fill, width=thin)
     elif kind == "diamond":
         for x, y in ((0.4, 0.55), (0.4, 0.15), (0.2, 0.35), (0.6, 0.35)):
             draw.polygon(at((x, y + 0.14), (x + 0.14, y), (x, y - 0.14), (x - 0.14, y)), fill=fill)

@@ -1231,7 +1231,7 @@ _LLM_BODIES = {
     "href": "The string before it. TARGET: URL (https://, mailto:), file path from the deck, #next #previous "
             "#first #last (slide show), #3 (slide 3; the deck has one slide: else left out, a warning). Whole "
             "object: link.",
-    "bullet": "The string before it. Alone: •, 1.; paren 1), circled ①, alpha a., roman i. level 1-5: indented 0.5 "
+    "bullet": "The string before it. Alone: ●, 1.; paren 1), circled ①, alpha a., roman i. level 1-5: indented 0.5 "
               "more each. Numbers restart after an unnumbered string. Needs ljust. Not on a line or image, nor with "
               "vertical, above/below.",
     "link": "Looks no different. Line: its labels too; block: each object in it without its own. Error on move, "

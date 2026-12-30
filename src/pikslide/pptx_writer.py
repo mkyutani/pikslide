@@ -116,10 +116,12 @@ _LINE_PITCH = 1.2
 
 
 # The marks of a list: the characters of PowerPoint's own Bullets menu,
-# each with its font, and the schemes of its Numbering menu.
+# each with its font, but for `box`: the menu's hollow square, Wingdings'
+# "q", has a shadow, and "o" is a plain one (issue #122). And the schemes
+# of its Numbering menu.
 _BULLETS = {
     "": ("Arial", "\u2022"), "circle": ("Courier New", "o"), "square": ("Wingdings", "\u00a7"),
-    "box": ("Wingdings", "q"), "diamond": ("Wingdings", "v"), "arrow": ("Wingdings", "\u00d8"),
+    "box": ("Wingdings", "o"), "diamond": ("Wingdings", "v"), "arrow": ("Wingdings", "\u00d8"),
     "check": ("Wingdings", "\u00fc"),
 }
 _NUMBERS = {

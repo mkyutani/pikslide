@@ -1326,6 +1326,13 @@ def test_a_list_is_powerpoints_own(tmp_path: pathlib.Path):
     assert first.text_frame.paragraphs[0]._p.pPr[-1].tag == qn("a:buNone")
 
 
+def test_a_box_bullet_is_a_plain_square(tmp_path: pathlib.Path):
+    # Issue #122: Wingdings' "o", not the menu's own "q", which has a shadow.
+    [shape] = render('box "a" bullet box ljust fit\n', tmp_path).slides[0].shapes
+    pPr = shape.text_frame.paragraphs[0]._p.pPr
+    assert (pPr.find(qn("a:buFont")).get("typeface"), pPr.find(qn("a:buChar")).get("char")) == ("Wingdings", "o")
+
+
 def test_a_lists_missing_mark_font_is_no_warning():
     metrics = PilFontMetrics(font_index=FontIndex([]))
     metrics.missing.clear()

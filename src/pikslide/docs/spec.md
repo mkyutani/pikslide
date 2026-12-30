@@ -544,8 +544,9 @@ box "This term" bold \
 | `number alpha`, `number roman` | a., i. |
 
 - They are string attributes, so a heading among the items goes without.
-  The marks are the characters and fonts of PowerPoint's own menus, in
-  the text's color and size; numbers are in the theme's heading font, as
+  The marks are the characters and fonts of PowerPoint's own menus, but
+  for `bullet box`, a plain square where the menu's has a shadow, in the
+  text's color and size; numbers are in the theme's heading font, as
   PowerPoint sets them, or in the `typeface` if one is set.
 - **The indent** hangs: a line that wraps starts under the text, not under
   the mark. It is the one PowerPoint's own buttons set (checked): for text

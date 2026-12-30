@@ -1011,3 +1011,46 @@ def test_top_and_bottom_are_still_edges():
     assert not any(isinstance(a, ast.Anchor) for stmt in doc.statements for a in stmt.attributes)
     with pytest.raises(PikSyntaxError, match="'top' and 'bottom' cannot both be given"):
         parse('box "a" top bottom\n')
+
+
+@pytest.mark.parametrize("src, mark", [
+    ("bullet", ast.ListMark("bullet")),
+    ("bullet box", ast.ListMark("bullet", "box")),
+    ("bullet check level 3", ast.ListMark("bullet", "check", 3)),
+    ("number", ast.ListMark("number")),
+    ("number circled", ast.ListMark("number", "circled")),
+    ("number level 5", ast.ListMark("number", "", 5)),
+])
+def test_a_list_mark_belongs_to_the_string_before_it(src, mark):
+    # Issue #118.
+    [stmt] = parse(f'box "a" bold {src} color accent1 "b" ljust\n').statements
+    first, second, just = stmt.attributes
+    assert (first.mark, first.flags) == (mark, ["bold"]) and first.color is not None
+    assert second.mark is None and just == ast.Justify("ljust")
+    [stmt] = parse(f'"a" {src}; box\n').statements[:1]
+    assert stmt.base.mark == mark
+    [stmt] = parse(f'line "a" right "b" {src}\n').statements
+    assert stmt.attributes[-1].mark == mark
+
+
+def test_list_words_are_names_elsewhere():
+    # Not reserved: a variable, a macro, and a line's length after its strings.
+    parse("number = 1; bullet = 2; level = 3; square = 4; check = 5; box wid number ht level\n")
+    [_, stmt] = parse('number = 1\nline "a" number\n').statements
+    assert stmt.attributes[0].mark is None and isinstance(stmt.attributes[1], ast.LeadingDirection)
+    [stmt] = parse('define number { fill red }\nbox "a" number\n').statements
+    assert isinstance(stmt.attributes[1], ast.ColorProperty)
+
+
+@pytest.mark.parametrize("src, message", [
+    ('box "a" bullet number', "a string can have only one 'bullet' or 'number'"),
+    ('box "a" bullet level 6', "'level' takes a whole number from 1 to 5"),
+    ('box "a" bullet level 0', "'level' takes a whole number from 1 to 5"),
+    ('box "a" bullet level 1.5', "'level' takes a whole number from 1 to 5"),
+    ('box "a" bullet level', "'level' takes a whole number from 1 to 5"),
+    ('box "a" ljust bullet', "'bullet' is a string attribute"),
+    ('box "a" bullet bold level 2', "'level' goes after 'bullet' or 'number'"),
+])
+def test_list_mark_errors(src, message):
+    with pytest.raises(PikSyntaxError, match=re.escape(message)):
+        parse(src + "\n")

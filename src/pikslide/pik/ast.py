@@ -362,17 +362,36 @@ class Arrowhead(Attribute):
 
 
 @dataclass
+class ListMark:
+    """``bullet`` / ``number`` on a string (docs/spec.md SS3.3): the mark
+    it has as an item of a list."""
+
+    kind: str  # 'bullet', 'number'
+    style: str = ""  # '' (the default), or a word of LIST_STYLES[kind]
+    level: int = 1
+
+
+LIST_STYLES = {
+    "bullet": ("circle", "square", "box", "diamond", "arrow", "check"),
+    "number": ("paren", "circled", "alpha", "roman"),
+}
+LIST_LEVELS = 5
+
+
+@dataclass
 class TextAttribute(Attribute):
     """One of an object's strings, with its string attributes
     (docs/grammar.md, Objects): `flags` are the slot/size/style words
     ('above', 'below', 'center', 'small', 'bold', ...), `color` its own
     `color` if given (None: the object's text color), and `href` where it
-    links to, if anywhere (issue #91)."""
+    links to, if anywhere (issue #91), and `mark` its bullet or number, if
+    it has one."""
 
     text: str
     flags: list[str]
     color: Expr | None = None
     href: str | None = None
+    mark: ListMark | None = None
 
 
 @dataclass
@@ -543,6 +562,7 @@ class TextBase(Basetype):
     flags: list[str]
     color: Expr | None = None
     href: str | None = None
+    mark: ListMark | None = None
 
 
 @dataclass

@@ -50,7 +50,8 @@ written in a `.pik`; see §4.
   defines those as ordinary variables (§3.7). Nor are the names of points
   (`n`, `ne`, `c`, …) and `x` and `y`: each is a point or a coordinate
   only where one can stand (`A.ne`, `ne of A`, `A.x`), and an ordinary
-  name elsewhere (`w = 0.5`). A later version may reserve more words. A
+  name elsewhere (`w = 0.5`). `bullet`, `number`, `level` and the kinds of
+  mark (§3.3) are attributes only right after a string. A later version may reserve more words. A
   word it reserves may be one a diagram named a variable or a macro, but
   never a label: a label starts with a capital letter, and a reserved
   word never does. See [grammar.md](grammar.md), *Reserved words*.
@@ -519,6 +520,55 @@ text "Heading" bold "A long body, broken into lines where it reaches the width."
 - It goes on an object with text inside it, not on a line, an image, a
   block, a `dot` or a `move`; and not with `fit`, `vertical` or an
   `above` or `below` string. Each is an error.
+
+**Lists.** `bullet` or `number` after a string makes it the item of a
+list, with PowerPoint's own bullet or automatic number (`a:buChar`,
+`a:buAutoNum`): in PowerPoint its mark can be changed, its level moved,
+and items added.
+
+```pikslide
+box "This term" bold \
+    "Answer existing customers first, and sooner" bullet \
+    "One desk for every question" bullet level 2 \
+    "Look for new ones in the second half" bullet \
+    ljust wrap width 3
+```
+
+| Written | Mark |
+|---|---|
+| `bullet` | • |
+| `bullet circle`, `bullet square`, `bullet box` | ○, ■, □ |
+| `bullet diamond`, `bullet arrow`, `bullet check` | ❖, ➢, ✓ |
+| `number`, `number paren` | 1., 1) |
+| `number circled` | ①, up to 20; a plain number from 21 on |
+| `number alpha`, `number roman` | a., i. |
+
+- They are string attributes, so a heading among the items goes without.
+  The marks are the characters and fonts of PowerPoint's own menus, in
+  the text's color and size; numbers are in the theme's heading font, as
+  PowerPoint sets them, or in the `typeface` if one is set.
+- **The indent** hangs: a line that wraps starts under the text, not under
+  the mark. It is the one PowerPoint's own buttons set (checked): for text
+  up to 12 pt, 13.5 pt for a bullet and 18 pt for a number; up to 18 pt,
+  22.5 and 27 pt; and more above. A number too wide for it has its text
+  right after it.
+- **`level N`**, 1 to 5, after the mark's kind, indents the item 36 pt
+  (half an inch) more for each level, as PowerPoint does. The mark stays
+  the one written.
+- **Numbers** are counted by PowerPoint, in an object at a time. The count
+  goes on past items of a deeper level, and starts again after anything
+  else: a string with no mark, a bullet, another kind of number or an
+  item of a shallower level. A string with no text has no mark, and isn't
+  counted.
+- `fit`, `wrap` and the overflow warnings take the indent into account.
+- With no `ljust`, each item is set by its own length and the marks don't
+  line up: a **warning**.
+- The template's own bullets are neither read nor applied, and a string
+  with no mark is written as having none.
+- It is an error on a string of an object with no text inside it (a line,
+  an image), with `vertical`, and with an `above` or `below` string.
+- `--renderer direct` draws a stand-in for a bullet whose font, Wingdings
+  for most, isn't installed. That is no warning: PowerPoint has it.
 
 ### 3.4 Preset shapes: `shape`
 

@@ -254,6 +254,17 @@ ENTRIES: tuple[Entry, ...] = (
                "`color` if it has one. " + _LINK_TARGETS + " For the whole object, `link`.",
           example='box "Order API" "see the spec" href "https://example.com/spec" small',
           group="flag", see=("link", "color")),
+    Entry(("bullet", "number"), "makes a string the item of a list",
+          synopsis=('"string" bullet [circle|square|box|diamond|arrow|check] [level N]',
+                    '"string" number [paren|circled|alpha|roman] [level N]'),
+          body="A string attribute: the string right before it gets PowerPoint's own bullet or automatic "
+               "number, and its wrapped lines start under its text. Alone, a round bullet or `1.`; the "
+               "kinds of number are `1)`, a circled 1, `a.` and `i.`. level 1 to 5 indents it half an inch "
+               "more each. Numbers start again after a string with none, or with another kind. Give the "
+               "object ljust, or the marks don't line up. Not on a line's or an image's strings, nor with "
+               "vertical, above or below.",
+          example='box "Plan" bold "Scope" bullet "Dates and cost" bullet level 2 ljust wrap width 2',
+          group="flag", see=("ljust", "wrap", "top", "flags")),
     Entry(("theme",), "a theme color by slot name", synopsis=('theme "SLOT"',),
           body="A color from the deck's theme, kept linked to it: the diagram recolors "
                "with the template. SLOT is an OOXML scheme color (accent1-6, tx1, tx2, "
@@ -1092,8 +1103,10 @@ Text. Strings are lines of text, in order: box "Title" bold "note" small;
 small, above, color C, ...) belongs to the string right before it; the
 object's own attributes (ljust, at, fill, ...) can come before, between or
 after the strings. `fit` sizes the object to its text; `wrap` breaks the
-text at the object's width. A line's strings sit at its middle: above or below a level line, and beside an upright one, on
-its right with ljust or its left with rjust.
+text at the object's width; `bullet` or `number` after a string makes it
+the item of a list. A line's strings sit at its middle: above or below a
+level line, and beside an upright one, on its right with ljust or its left
+with rjust.
 
 Lines. `stroke` sets a line or outline: box stroke accent2 thick dashed.
 
@@ -1218,6 +1231,9 @@ _LLM_BODIES = {
     "href": "The string before it. TARGET: URL (https://, mailto:), file path from the deck, #next #previous "
             "#first #last (slide show), #3 (slide 3; the deck has one slide: else left out, a warning). Whole "
             "object: link.",
+    "bullet": "The string before it. Alone: •, 1.; paren 1), circled ①, alpha a., roman i. level 1-5: indented 0.5 "
+              "more each. Numbers restart after an unnumbered string. Needs ljust. Not on a line or image, nor with "
+              "vertical, above/below.",
     "link": "Looks no different. Line: its labels too; block: each object in it without its own. Error on move, "
             "string-less text. TARGET as href. One string: href.",
     "theme": "SLOT = OOXML scheme color (accent1-6, tx1, tx2, bg1, bg2, hlink, folHlink, ...); usual ones are "
@@ -1283,7 +1299,7 @@ _LLM_INTRO = f"""\
 A program is statements, one per line (or ;): CLASS [attribute ...], an object (box circle ellipse oval diamond cylinder file dot text line arrow spline arc move, shape NAME, image "PATH", [ ... ] a block); Name: CLASS ..., a labeled object (Name, Name.e, ...); right | down | left | up, the direction objects chain in; name = value, a variable (boxwid = 1, fill = accent2). A label starts uppercase (Web: box → Web.e), a variable lowercase (gap = 0.3 → Web.e + (gap, 0)).
 Comments: # or // to the end of the line, /* ... */. A line ending in \\ goes on. Numbers are inches, or carry a unit: 2cm 5mm 9pt 96px 1pc 1in. Expressions: + - * / and parentheses. A variable is set with =, or changed with += -= *= /=.
 Placement: each object follows the previous, edge to edge, in the current direction (initially right); a line starts where the previous object ends. at P / with .EDGE at P place explicitly; from P to Q and then shape a line; chop ends a line at the joined objects' edges. P: edge A.n .ne .e .se .s .sw .w .nw .c, (1, 2), A.e + (0.5, 0), 0.5 below A.s, 1/2<A, B>, a line's A.start, A.end. Sizes, coordinates: A.wid, A.ht, A.rad, P.x, P.y.
-Text: strings = lines of text, in order: box "Title" bold "note" small; "say \\"hi\\"" = a quote, "\\\\" = a backslash. A string attribute (bold, small, above, color C, ...) applies to the string just before it; object attributes (ljust, top, at, fill, ...) go before, between or after strings. fit sizes the object to its text; wrap breaks long text at its width. A line's strings sit at its middle: above/below a level line; beside an upright one, right with ljust, left with rjust.
+Text: strings = lines of text, in order: box "Title" bold "note" small; "say \\"hi\\"" = a quote, "\\\\" = a backslash. A string attribute (bold, small, above, color C, ...) applies to the string just before it; object attributes (ljust, top, at, fill, ...) go before, between or after strings. fit sizes the object to its text; wrap breaks long text at its width; bullet or number after a string makes a list. A line's strings sit at its middle: above/below a level line; beside an upright one, right with ljust, left with rjust.
 Example:
 {INTRO_EXAMPLE}"""
 

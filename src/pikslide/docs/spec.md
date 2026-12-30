@@ -44,7 +44,7 @@ written in a `.pik`; see §4.
   first (§3.7), so a program can override them. An undefined name is an
   error. Arithmetic on a color (`primary + 1`) is an error too.
 - **New words are reserved.** The words `shape`, `image`, `include`, `alt`,
-  `link`, `href`, `theme`, `major`, `medium`, `large`, `lighter`, `darker`,
+  `link`, `href`, `wrap`, `theme`, `major`, `medium`, `large`, `lighter`, `darker`,
   `none` and `off` are ordinary reserved words: they cannot be used as variable or
   macro names. Names such as `accent1` are not among them; the prelude
   defines those as ordinary variables (§3.7). Nor are the names of points
@@ -466,10 +466,35 @@ The text area is that rectangle less `margin` on each side.
   rounded corners need, as its preset is:
   so an object of the same size without `fit` (`same as`, `width A.wid`)
   holds the same text too.
-- An object with a size of its own and no `fit` wraps a string wider than
+- An object with a size of its own and neither `fit` nor `wrap` wraps a string wider than
   its text area. That is a **warning**, naming the object and both
   widths, so wrapped text is never silent; a one-character string cannot
   wrap and is exempt.
+
+**Wrapped text.** `wrap` breaks an object's strings into lines where they
+reach its width: a text of a given width, as tall as its lines.
+
+```pikslide
+text "Heading" bold "A long body, broken into lines where it reaches the width." ljust wrap width 2
+```
+
+- The width is the `width` written, or the class's default. A `text` has
+  none, so `wrap` without a `width` is an error there.
+- With no `height` written, nor copied by `same`, the object is just tall
+  enough for its text area to hold the lines. With one, it keeps that
+  height, and lines taller than the text area are a **warning**. A circle
+  is as tall as it is wide, so its height is always given.
+- The lines break where PowerPoint breaks them, measured with the fonts
+  `fit` measures with: after a space or a hyphen, or between East Asian
+  characters as Japanese line breaking allows, a 、 or a 。 that ends a
+  line hanging past it where there is no room for it. Where PowerPoint draws another font, it
+  may break them elsewhere, and need a line more or less.
+- Each string is a paragraph, with its own attributes, and `ljust` and
+  `rjust` align them all, as without `wrap`. That the text wraps is no
+  warning: it's meant.
+- It goes on an object with text inside it, not on a line, an image, a
+  block, a `dot` or a `move`; and not with `fit`, `vertical` or an
+  `above` or `below` string. Each is an error.
 
 ### 3.4 Preset shapes: `shape`
 

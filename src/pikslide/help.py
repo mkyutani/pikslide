@@ -66,7 +66,7 @@ class Entry:
 _CLOSED_ATTRIBUTES = """\
 text     "string" [flag ...] ...  ljust  rjust
          (lines of text, among the rest: --help flags)
-size     width W (wid)  height H (ht)  radius R (rad)  fit
+size     width W (wid)  height H (ht)  radius R (rad)  fit  wrap
 style    fill C  stroke [C] [thickness T] [thick] [thin] [dashed [L]]
          [dotted [L]] [solid] [invis]
 place    at P  with .EDGE at P  same [as X]  behind X
@@ -357,6 +357,11 @@ ENTRIES: tuple[Entry, ...] = (
     Entry(("vertical",), "sets an object's text vertically (縦書き)",
           body="Each string a column, the first on the right; East Asian characters upright, others turned.",
           example='box "店頭" vertical fit', group="attribute"),
+    Entry(("wrap",), "breaks the object's text into lines at its width",
+          body="With no height given, the object is as tall as the lines; with one, lines taller than it "
+               "are a warning. A text needs a width. Not with fit, vertical, or above and below.",
+          example='text "Heading" bold "A long body, broken where it reaches the width." ljust wrap width 2',
+          group="attribute", see=("fit", "width", "ljust")),
     Entry(("group",), "writes a block as one PowerPoint group",
           body="Its objects then move together in PowerPoint.",
           example='[ G: diamond; text "?" at G ] group', group="attribute"),
@@ -369,7 +374,7 @@ ENTRIES: tuple[Entry, ...] = (
                "at the sides and vmargin above and below. A shape whose text area is less than "
                "its box (a circle, a diamond, flowChartInputOutput's slanted ends) is made bigger "
                "to match.",
-          example='box "a longer label" fit', group="attribute", see=("margin", "vmargin")),
+          example='box "a longer label" fit', group="attribute", see=("wrap", "margin", "vmargin")),
     Entry(("behind",), "draws the object just below another in z-order",
           synopsis=("behind OBJECT",), example="box fill bg2 behind Web", group="attribute"),
     Entry(("alt",), "an image's accessibility description", synopsis=('alt "TEXT"',),
@@ -1078,8 +1083,8 @@ Text. Strings are lines of text, in order: box "Title" bold "note" small;
 "say \\"hi\\"" holds a quote, "\\\\" a backslash. A string attribute (bold,
 small, above, color C, ...) belongs to the string right before it; the
 object's own attributes (ljust, at, fill, ...) can come before, between or
-after the strings. `fit` sizes the object to its text. A line's strings sit
-at its middle: above or below a level line, and beside an upright one, on
+after the strings. `fit` sizes the object to its text; `wrap` breaks the
+text at the object's width. A line's strings sit at its middle: above or below a level line, and beside an upright one, on
 its right with ljust or its left with rjust.
 
 Lines. `stroke` sets a line or outline: box stroke accent2 thick dashed.
@@ -1229,6 +1234,7 @@ _LLM_BODIES = {
     "arrowheads": "Whatever ->, <-, <-> say. open = V; diamond, oval centered on the end. Grows with line "
                   "thickness; small/large shrink/enlarge.",
     "vertical": "Each string a column, first on the right; East Asian characters upright, others turned.",
+    "wrap": "No height → as tall as the lines. A text needs a width. Not with fit, vertical, above/below.",
     "group": "",
     "same": "The previous object of its class, or the one named.",
     "fit": "Plus margin each side, vmargin top and bottom. Text area < box (circle, diamond, "
@@ -1267,7 +1273,7 @@ _LLM_INTRO = f"""\
 A program is statements, one per line (or ;): CLASS [attribute ...], an object (box circle ellipse oval diamond cylinder file dot text line arrow spline arc move, shape NAME, image "PATH", [ ... ] a block); Name: CLASS ..., a labeled object (Name, Name.e, ...); right | down | left | up, the direction objects chain in; name = value, a variable (boxwid = 1, fill = accent2). A label starts uppercase (Web: box → Web.e), a variable lowercase (gap = 0.3 → Web.e + (gap, 0)).
 Comments: # or // to the end of the line, /* ... */. A line ending in \\ goes on. Numbers are inches, or carry a unit: 2cm 5mm 9pt 96px 1pc 1in. Expressions: + - * / and parentheses. A variable is set with =, or changed with += -= *= /=.
 Placement: each object follows the previous, edge to edge, in the current direction (initially right); a line starts where the previous object ends. at P / with .EDGE at P place explicitly; from P to Q and then shape a line; chop ends a line at the joined objects' edges. P: edge A.n .ne .e .se .s .sw .w .nw .c, (1, 2), A.e + (0.5, 0), 0.5 below A.s, 1/2<A, B>, a line's A.start, A.end. Sizes, coordinates: A.wid, A.ht, A.rad, P.x, P.y.
-Text: strings = lines of text, in order: box "Title" bold "note" small; "say \\"hi\\"" = a quote, "\\\\" = a backslash. A string attribute (bold, small, above, color C, ...) applies to the string just before it; object attributes (ljust, at, fill, ...) go before, between or after strings. fit sizes the object to its text. A line's strings sit at its middle: above/below a level line; beside an upright one, right with ljust, left with rjust.
+Text: strings = lines of text, in order: box "Title" bold "note" small; "say \\"hi\\"" = a quote, "\\\\" = a backslash. A string attribute (bold, small, above, color C, ...) applies to the string just before it; object attributes (ljust, at, fill, ...) go before, between or after strings. fit sizes the object to its text; wrap breaks long text at its width. A line's strings sit at its middle: above/below a level line; beside an upright one, right with ljust, left with rjust.
 Example:
 {INTRO_EXAMPLE}"""
 

@@ -73,6 +73,7 @@ from .pik.layout import (
     string_link,
     turn,
     turn_about,
+    wrapped_widths,
     written_links,
 )
 from .pik.overlap import TOLERANCE, find_overlaps
@@ -312,6 +313,106 @@ class FontRun(NamedTuple):
         return sum(advances) if advances is not None else vertical_advance(self.font, text)
 
 
+# Japanese line breaking (kinsoku, JIS X 4051), as PowerPoint does it:
+# what can't start a line stays with the character before it (checked:
+# 「業務フロー」 breaks before ロ, not before ー), and what can't end one
+# goes on to the next. A Latin mark right after an East Asian character
+# can't start a line either (checked: は.pik breaks before は).
+_NO_LINE_START = set("、。，．・：；？！ー‐－～〜」』）】〕〉》｝］’”ゝゞヽヾ々〻"
+                     "ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶ"
+                     "!),.:;?]}%％℃°")
+_NO_LINE_END = set("「『（【〔〈《｛［‘“([{$＄￥")
+# What hangs past the end of a line it doesn't fit on, one to a line, with
+# `hangingPunct`, PowerPoint's default (issue #115, checked).
+_HANGING = set("、。，．,.")
+
+
+def _wrap(runs: list[FontRun], width: float, measure=None) -> list[list[FontRun]]:
+    """`runs` broken into lines no wider than `width` pixels where
+    PowerPoint would break them: after a space or a hyphen, or between
+    East Asian characters but as Japanese line breaking allows (_NO_LINE_START,
+    _NO_LINE_END), a last comma or full stop hanging past the end
+    (_HANGING), or else anywhere in what is too long for a line of its
+    own. `measure(run, text)` gives a piece's length: its width, unless
+    given (a column's length, for vertical text)."""
+    pieces: list[FontRun] = []
+    for run in runs:
+        word = ""
+        for ch in run.text:
+            if _is_east_asian(ch):
+                if word:
+                    pieces.append(run._replace(text=word))
+                    word = ""
+                pieces.append(run._replace(text=ch))
+            else:
+                word += ch
+                if ch in " -–—":
+                    pieces.append(run._replace(text=word))
+                    word = ""
+        if word:
+            pieces.append(run._replace(text=word))
+
+    def length(piece: FontRun, text: str | None = None) -> float:
+        text = piece.text if text is None else text
+        return measure(piece, text) if measure else piece.length(text)
+
+    # What no line breaks within.
+    clusters: list[list[FontRun]] = []
+    for piece in pieces:
+        before = clusters[-1][-1].text[-1:] if clusters else ""
+        if before and before != " " and (
+                piece.text == " " or piece.text[:1] in _NO_LINE_START or before in _NO_LINE_END):
+            clusters[-1].append(piece)
+        else:
+            clusters.append([piece])
+
+    room = width + 1e-6
+    lines: list[list[FontRun]] = [[]]
+    used = 0.0
+    for cluster in clusters:
+        # How much of the line it takes up: not a space at its end, nor a
+        # mark that hangs, after an East Asian character.
+        solid = cluster[:-1] if len(cluster) > 1 and cluster[-1].text == " " else cluster
+        *head, last = solid
+        text = last.text.rstrip(" ")
+        needed = sum(length(piece) for piece in head)
+        if not (head and text in _HANGING):
+            needed += length(last, text)
+        if lines[-1] and used + needed > room:
+            lines.append([])
+            used = 0.0
+        if needed <= room:
+            lines[-1] += cluster
+            used += sum(length(piece) for piece in cluster)
+            continue
+        # Too long for a line of its own: as much on each as fits, and a
+        # mark that hangs.
+        for piece in cluster:
+            rest = piece.text
+            while rest:
+                stem = rest.rstrip(" ")
+                n = next((k for k in range(len(stem), 0, -1) if used + length(piece, stem[:k]) <= room), 0)
+                if n == len(stem):
+                    n = len(rest)
+                elif n + 1 == len(stem) and stem[n] in _HANGING and (n or lines[-1]) and used <= room:
+                    n += 1
+                elif n == 0 and not lines[-1]:
+                    n = 1
+                if n:
+                    lines[-1].append(piece._replace(text=rest[:n]))
+                    used += length(piece, rest[:n])
+                rest = rest[n:]
+                if rest:
+                    lines.append([])
+                    used = 0.0
+    out = []
+    for line in lines:
+        if line:
+            *head, last = line
+            out.append(head + [last._replace(text=last.text.rstrip(" "))])
+    return out or [[]]
+
+
 def _needs_shaping(text: str) -> bool:
     """Whether `text` is in a script whose characters change with their
     neighbours -- right to left, or with combining marks (Arabic, Hebrew,
@@ -507,6 +608,19 @@ class PilFontMetrics:
         size_px = max(1, round(self._size_pt(flags, text_sizes) * _MEASURE_SCALE))
         px = sum(run.length() for run in self._runs(text, flags, text_sizes, typeface, size_px, lang))
         return px / _MEASURE_SCALE / 72.0
+
+    def line_widths(
+        self, text: str, flags: list[str], text_sizes: dict[str, float] | None, typeface: str, lang: str,
+        width: float,
+    ) -> list[float]:
+        """How wide, in inches, each line of `text` is, broken where
+        PowerPoint breaks it (_wrap()) in a text area `width` inches wide
+        (`wrap`, issue #115)."""
+        size_pt = self._size_pt(flags, text_sizes)
+        size_px = max(1, round(size_pt * _MEASURE_SCALE))
+        em = size_px / size_pt * 72.0  # pixels to the inch, at a whole size_px
+        runs = self._runs(text, flags, text_sizes, typeface, size_px, lang)
+        return [sum(run.length() for run in line) / em for line in _wrap(runs, width * em)]
 
     def line_height(self, flags: list[str] = (), text_sizes: dict[str, float] | None = None) -> float:
         return _LINE_PITCH * self._size_pt(flags, text_sizes) / 72.0
@@ -1373,7 +1487,7 @@ def _text_rects(shape: Shape, metrics: PilFontMetrics) -> list[tuple[float, floa
     a line's labels in their boxes (_line_label_rects()), an image's text
     centred on it, and any other object's in its text frame, middle-
     anchored and inset as _apply_text() sets it. Text that wraps is taken
-    as one line the width of its frame."""
+    as one line the width of its frame, but with `wrap` as its lines."""
     if not shape.texts:
         return []
     if shape.vertical:
@@ -1411,6 +1525,12 @@ def _text_rects(shape: Shape, metrics: PilFontMetrics) -> list[tuple[float, floa
     if not shape.fit:
         usable = own_w if image else _text_area_width(shape) if shape.kind in _FRAMED_TEXT_KINDS else None
     heights = [metrics.line_height(flags, shape.text_sizes) for _text, flags in shape.texts]
+    widths = [metrics.text_width(text, flags, shape.text_sizes, shape.typeface, shape.lang)
+              for text, flags in shape.texts]
+    if shape.wrap and (area := _text_area_width(shape)) > 0:
+        lines = [wrapped_widths(metrics, shape, text, flags, area) for text, flags in shape.texts]
+        heights = [h * len(line) for h, line in zip(heights, lines)]
+        widths = [max(line) for line in lines]
     split = 0.0 if image else shape.text_split
     first_below = None
     if split > 0:
@@ -1418,10 +1538,9 @@ def _text_rects(shape: Shape, metrics: PilFontMetrics) -> list[tuple[float, floa
         first_below = next(i for i, slot in enumerate(slots) if slot.startswith("below"))
     top = shape.cy + (0.0 if image else shape.text_dy) + (sum(heights) + split) / 2
     out = []
-    for i, ((text, flags), h) in enumerate(zip(shape.texts, heights)):
+    for i, ((_text, flags), w, h) in enumerate(zip(shape.texts, widths, heights)):
         if i == first_below:
             top -= split
-        w = metrics.text_width(text, flags, shape.text_sizes, shape.typeface, shape.lang)
         if usable is not None:
             w = min(w, usable)
         if "ljust" in flags and not image:

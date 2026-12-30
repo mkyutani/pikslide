@@ -103,6 +103,13 @@ def test_vertical_is_an_object_attribute():
     assert stmt.attributes[-1] == ast.BoolProperty("vertical")
 
 
+def test_wrap_is_an_object_attribute_and_reserved():
+    [stmt] = parse('text "a" wrap width 2\n').statements
+    assert ast.BoolProperty("wrap") in stmt.attributes
+    with pytest.raises(PikSyntaxError, match="'wrap' is a reserved word"):
+        parse("wrap = 1\n")
+
+
 def test_bare_string_is_a_text_object():
     doc = parse('"floating text" bold\n')
     stmt = doc.statements[0]

@@ -23,6 +23,7 @@ from pikslide.pik.layout import (
     LayoutError,
     arrowheads,
     assign_text_slots,
+    drawn_size,
     flatten_shapes,
     line_points,
     resolve_layout,
@@ -499,6 +500,82 @@ def test_vertical_errors(src, message):
 def test_vertical_text_longer_than_its_object_is_a_warning():
     [warning] = layout('B: box "店頭の業務フロー" vertical wid 0.5 ht 0.3\n').warnings
     assert warning.message.startswith("B: vertical text overflows the usable height")
+
+
+class TenthMetrics:
+    """A tenth of an inch to a character, a fifth to a line."""
+
+    def text_width(self, text, flags=(), text_sizes=None, typeface="", lang="ja-JP"):
+        return 0.1 * len(text)
+
+    def line_height(self, flags=(), text_sizes=None):
+        return 0.2
+
+
+def wrapped(src):
+    return resolve_layout(parse(src + "\n"), metrics=TenthMetrics())
+
+
+@pytest.mark.parametrize("src, height", [
+    # Issue #115: 20 characters, 10 to a line, in the text area.
+    ('text "01234567890123456789" wrap width 1.2', 0.5),
+    ('box "01234567890123456789" wrap width 1.2', 0.5),
+    ('box "0123" "01234567890123456789" wrap width 1.2', 0.7),
+    ('box "0123" wrap', 0.3),  # boxwid; not boxht
+    ('diamond "01234567890123456789" wrap width 2.4', 1.0),
+    ('shape flowChartInputOutput "01234567890123456789" wrap width 2', 0.5),
+])
+def test_wrap_is_as_tall_as_its_lines(src, height):
+    result = wrapped(src)
+    [shape] = result.shapes
+    assert shape.h == pytest.approx(height)
+    assert not shape.fit
+    assert result.warnings == []
+
+
+@pytest.mark.parametrize("src", [
+    'oval "01234567890123456789" wrap width 1.6',
+    'box "01234567890123456789" wrap width 1.2 radius 0.2',
+    'cylinder "01234567890123456789" wrap width 1.2',
+    'shape rightArrow "01234567890123456789" wrap width 2',
+    'shape rightArrow "01234567890123456789" wrap width 2 adjust head.length 0.3',
+    'shape rightArrow "01234567890123456789" wrap width 2 rotate 90',
+])
+def test_wrap_height_is_the_least_that_holds_the_text(src):
+    result = wrapped(src)
+    [shape] = result.shapes
+    assert result.warnings == []
+    # A little shorter, and it doesn't.
+    [warning] = wrapped(f"{src} height {drawn_size(shape)[1] - 0.01}").warnings
+    assert "wrapped text overflows the usable height" in warning.message
+
+
+def test_wrap_keeps_a_height_given():
+    result = wrapped('box "01234567890123456789" wrap width 1.2 height 1')
+    assert (result.shapes[0].h, result.warnings) == (1.0, [])
+    result = wrapped('box wid 1.2 ht 1; box "01234567890123456789" wrap same')
+    assert (result.shapes[1].h, result.warnings) == (1.0, [])
+    [warning] = wrapped('B: box "01234567890123456789" wrap width 1.2 height 0.4').warnings
+    assert warning.message == ("B: wrapped text overflows the usable height (0.40 in > 0.30 in); "
+                               "heighten or widen it, or leave its height out")
+    # A circle's is its width.
+    [warning] = wrapped('circle "01234567890123456789" wrap width 0.6').warnings
+    assert warning.message.endswith("; make it bigger")
+
+
+@pytest.mark.parametrize("src, message", [
+    ('line "a" wrap', "'wrap' is only valid on an object with text in it"),
+    ('dot wrap', "'wrap' is only valid on an object with text in it"),
+    ('[ box ] wrap', "'wrap' is only valid on an object with text in it"),
+    ('text "a" wrap', "'wrap' on a text with no width"),
+    ('box "a" wrap fit', "both 'wrap' and 'fit'"),
+    ('box "a" vertical wrap', "'wrap' doesn't apply to vertical text"),
+    ('box "a" above wrap', "'above' and 'below' don't apply to wrapped text"),
+    ('box "a" wrap width 0.1', "leaves its text no room"),
+])
+def test_wrap_errors(src, message):
+    with pytest.raises(LayoutError, match=re.escape(message)):
+        wrapped(src)
 
 
 def test_expr_evaluates_functions_and_variables():

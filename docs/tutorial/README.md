@@ -53,8 +53,8 @@ Render it, and pikslide warns:
 
 ```text
 $ pikslide step1-warns.pik step1-warns.pptx
-warning: box "Customer": text overflows the usable width (0.57 in > 0.55 in) and will wrap; widen it, reduce margin, or use fit
-warning: box "Web server": text overflows the usable width (0.68 in > 0.55 in) and will wrap; widen it, reduce margin, or use fit
+warning: box "Customer": text overflows the usable width (0.57 in > 0.55 in) and will wrap; widen it, reduce margin, use fit, or, if it's meant to, wrap
+warning: box "Web server": text overflows the usable width (0.68 in > 0.55 in) and will wrap; widen it, reduce margin, use fit, or, if it's meant to, wrap
 warning: no --template given: colors and fonts are stand-ins from the built-in Office theme (pikslide --help template)
 wrote step1-warns.pptx
 ```

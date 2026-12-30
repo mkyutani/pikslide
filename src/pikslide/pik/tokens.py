@@ -67,6 +67,7 @@ class TokType(Enum):
     CW = auto()
     GROUP = auto()
     VERTICAL = auto()
+    WRAP = auto()
     DASHED = auto()
     DEFINE = auto()
     DIAMETER = auto()
@@ -224,6 +225,7 @@ KEYWORDS: dict[str, tuple[TokType, object, str | None]] = {
     "up": (TokType.UP, DIR_UP, None),
     "vertex": (TokType.VERTEX, None, None),
     "vertical": (TokType.VERTICAL, None, None),
+    "wrap": (TokType.WRAP, None, None),
     "way": (TokType.WAY, None, None),
     "wid": (TokType.WIDTH, None, None),
     "width": (TokType.WIDTH, None, None),

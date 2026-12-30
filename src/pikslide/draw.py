@@ -47,6 +47,7 @@ from .pik.layout import (
     preset_of,
     slide_number,
     string_color,
+    string_indents,
     string_link,
 )
 from .pik.outline import outline
@@ -385,6 +386,7 @@ class _Painter:
             slots = assign_text_slots(shape.texts)
             first_below = next(i for i, slot in enumerate(slots) if slot.startswith("below"))
         center = ((fl + fr) / 2, (ft + fb) / 2)
+        indents = string_indents(self.metrics, shape)
         lines: list[_TextLine] = []
         for i, (text, flags) in enumerate(shape.texts):
             size_in = self.metrics.size_pt(flags, shape.text_sizes) / 72
@@ -392,19 +394,32 @@ class _Painter:
             em = size_px / size_in  # pixels to the inch at a whole size_px: breaks lines where layout did
             color = self.rgb(string_color(shape, i, _SLIDES) or Color(rgb=0))
             runs = self.metrics.run_fonts(text, flags, shape.text_sizes, shape.typeface, size_px, shape.lang)
-            for k, line_runs in enumerate(_wrap(runs, (fr - fl) * em) if wrap and fr > fl else [runs]):
+            indent = indents[i]
+            breaks = wrap and fr - fl > max(indent.first, indent.rest)
+            pieces = [runs]
+            if breaks:
+                pieces = _wrap(runs, (fr - fl - indent.rest) * em, first=(fr - fl - indent.first) * em)
+            for k, line_runs in enumerate(pieces):
                 line_runs = _merged(line_runs)
                 width = sum(run.length() for run in line_runs) / self.scale
+                # From where a line's own space starts, a list's mark goes
+                # before the first one's text, as part of that line.
+                start = indent.left if k == 0 else indent.rest
+                before_text = indent.first - indent.left if k == 0 else 0.0
                 if "ljust" in flags:
-                    x = fl
+                    x = fl + start + before_text
                 elif "rjust" in flags:
                     x = fr - width
                 else:
-                    x = (fl + fr - width) / 2
+                    x = (fl + start + fr - before_text - width) / 2 + before_text
                 ratio = self._baseline(text, flags, shape, size_px)
                 before = split if i == first_below and k == 0 else 0.0
                 lines.append(_TextLine(x, width, before, _LINE_PITCH * size_in, ratio * size_in, line_runs, color,
                                        center, string_link(shape, i, _SLIDES)))
+                if k == 0 and indent.mark is not None:
+                    mark = shape.text_marks[i]
+                    run = self.metrics.mark_run(mark, indent.mark, text, flags, shape.typeface, size_px, shape.lang)
+                    lines[-1].mark = (x - before_text, run or indent.mark)
         total = sum(line.before + line.pitch for line in lines)
         y = ft if anchor == "top" else fb - total if anchor == "bottom" else ft + ((fb - ft) - total) / 2
         for line in lines:
@@ -558,16 +573,20 @@ class _TextLine:
     and its baseline below its top (fonts.baseline_ratio()), its runs
     (FontRun) and color; the middle of the frame it's set in; and where
     it links to, if anywhere (issue #91), which underlines it. `top` is
-    set once all of a frame's lines are known."""
+    set once all of a frame's lines are known, and `mark` for a list's
+    item: the mark's left edge, and its run or, with its font not
+    installed, the bullet's kind."""
 
     def __init__(self, x: float, width: float, before: float, pitch: float, baseline: float, runs,
                  color: tuple[int, int, int], frame_center: Point, link: str | None = None):
         self.x, self.width, self.before, self.pitch, self.baseline = x, width, before, pitch, baseline
         self.runs, self.color, self.frame_center, self.link = runs, color, frame_center, link
         self.top = 0.0
+        self.mark: tuple[float, FontRun | str] | None = None
 
     def corners(self) -> list[Point]:
-        return [(self.x, self.top), (self.x + self.width, self.top + self.pitch)]
+        left = self.x if self.mark is None else min(self.x, self.mark[0])
+        return [(left, self.top), (self.x + self.width, self.top + self.pitch)]
 
     def box(self) -> list[Point]:
         """Its four corners, as a link's target."""
@@ -575,6 +594,14 @@ class _TextLine:
         return [(x0, y0), (x1, y0), (x0, y1), (x1, y1)]
 
     def draw(self, draw: ImageDraw.ImageDraw, px) -> None:
+        if self.mark is not None:
+            left, mark = self.mark
+            at = px((left, self.top + self.baseline))
+            if isinstance(mark, str):
+                right, _ = px((left + self.pitch / _LINE_PITCH, self.top))
+                _draw_bullet(draw, at, mark, right - at[0], self.color)
+            else:
+                _draw_run(draw, at, mark, self.color, round(mark.font.size * _EMBOLDEN / 2) if mark.embolden else 0)
         x, y = px((self.x, self.top + self.baseline))
         for run in self.runs:
             # A bold with no bold face, emboldened as PowerPoint does it:
@@ -689,6 +716,31 @@ def _draw_run(draw: ImageDraw.ImageDraw, xy: tuple[float, float], run: FontRun, 
         if not ch.isspace():
             draw.text((x + grow, y), ch, font=run.font, fill=fill, anchor="ls", stroke_width=grow, stroke_fill=fill)
         x += advance
+
+
+def _draw_bullet(draw: ImageDraw.ImageDraw, xy: tuple[float, float], kind: str, size: float, fill) -> None:
+    """A stand-in for a list's bullet whose font (Wingdings, say) isn't
+    installed: much the same, where the font has it, its text `size`
+    pixels, its line's baseline from `xy`."""
+    def at(*points: Point) -> list[Point]:  # in ems, y up
+        return [(xy[0] + x * size, xy[1] - y * size) for x, y in points]
+
+    thin = max(1, round(size * 0.06))
+    if kind == "":
+        draw.ellipse(at((0.05, 0.5), (0.3, 0.25)), fill=fill)
+    elif kind == "circle":
+        draw.ellipse(at((0.06, 0.47), (0.52, 0.01)), outline=fill, width=thin)
+    elif kind == "square":
+        draw.rectangle(at((0.06, 0.5), (0.4, 0.16)), fill=fill)
+    elif kind == "box":
+        draw.rectangle(at((0.06, 0.68), (0.72, 0.02)), outline=fill, width=thin)
+    elif kind == "diamond":
+        for x, y in ((0.4, 0.55), (0.4, 0.15), (0.2, 0.35), (0.6, 0.35)):
+            draw.polygon(at((x, y + 0.14), (x + 0.14, y), (x, y - 0.14), (x - 0.14, y)), fill=fill)
+    elif kind == "arrow":
+        draw.polygon(at((0.05, 0.65), (0.75, 0.35), (0.05, 0.05), (0.25, 0.35)), fill=fill)
+    else:
+        draw.line(at((0.08, 0.3), (0.28, 0.06), (0.7, 0.7)), fill=fill, width=max(1, round(size * 0.1)))
 
 
 def _draw_upright(draw: ImageDraw.ImageDraw, xy: tuple[float, float], text: str, run: FontRun, fill,

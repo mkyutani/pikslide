@@ -34,7 +34,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from functools import lru_cache, wraps
 from importlib import resources
-from typing import Protocol
+from typing import NamedTuple, Protocol
 
 from . import ast
 from .parser import parse
@@ -423,6 +423,9 @@ class Shape:
     text_links: list[str | None] = field(default_factory=list)
     """Each of `.texts`' own `href` (index for index), or None for a
     string that links nowhere (issue #91); see string_link()."""
+    text_marks: list[ast.ListMark | None] = field(default_factory=list)
+    """Each of `.texts`' own bullet or number (index for index), or None
+    for a string that is no item of a list; see string_indents()."""
     link: str | None = None
     """`link` (issue #91): where the object links to, as a click target in
     a slide show. A block's goes to each object drawn in it that has none
@@ -1596,22 +1599,162 @@ def _text_area_height(shape: Shape) -> float:
     return _text_area(shape, *drawn_size(shape))[1]
 
 
-def wrapped_widths(metrics, shape: Shape, text: str, flags: list[str], width: float) -> list[float]:
+def _broken_widths(metrics, shape: Shape, text: str, flags: list[str], width: float, first: float) -> list[float]:
     """How wide each line of `text`, a string of `shape`, is, broken into
-    lines no wider than `width`: its FontMetrics' `line_widths()`, or, for
-    one with none, full lines and a last one of what is left."""
+    lines no wider than `width`, the first than `first`: its FontMetrics'
+    `line_widths()`, or, for one with none, full lines and a last one of
+    what is left."""
     measure = getattr(metrics, "line_widths", None)
     if measure is not None:
-        return measure(text, flags, shape.text_sizes, shape.typeface, shape.lang, width)
+        return measure(text, flags, shape.text_sizes, shape.typeface, shape.lang, width, first)
     whole = metrics.text_width(text, flags, shape.text_sizes, shape.typeface, shape.lang)
-    full = max(0, math.ceil(whole / width - 1e-9) - 1)
-    return [width] * full + [whole - full * width]
+    if whole <= first + 1e-9:
+        return [whole]
+    left = whole - first
+    full = max(0, math.ceil(left / width - 1e-9) - 1)
+    return [first] + [width] * full + [left - full * width]
+
+
+def wrapped_widths(metrics, shape: Shape, width: float) -> list[list[float]] | None:
+    """How wide each line of each of `shape`'s strings is, broken into
+    lines in a text area `width` wide, a list's item in what its indent
+    leaves (string_indents()); None where that leaves it no room."""
+    indents = string_indents(metrics, shape)
+    if any(width - max(indent.first, indent.rest) <= 0.0 for indent in indents):
+        return None
+    return [_broken_widths(metrics, shape, text, flags, width - indent.rest, width - indent.first)
+            for (text, flags), indent in zip(shape.texts, indents)]
 
 
 def _wrapped_height(shape: Shape, width: float, ctx: _Ctx) -> float:
-    """How tall `shape`'s strings are, broken into lines `width` wide."""
-    return sum(len(wrapped_widths(ctx.metrics, shape, text, flags, width))
-               * ctx.metrics.line_height(flags, shape.text_sizes) for text, flags in shape.texts)
+    """How tall `shape`'s strings are, broken into lines in a text area
+    `width` wide; infinitely, with no room in it."""
+    lines = wrapped_widths(ctx.metrics, shape, width)
+    if lines is None:
+        return math.inf
+    return sum(len(widths) * ctx.metrics.line_height(flags, shape.text_sizes)
+               for widths, (_text, flags) in zip(lines, shape.texts))
+
+
+# ---------------------------------------------------------------------------
+# Lists: `bullet` and `number` on a string (issue #118)
+# ---------------------------------------------------------------------------
+
+# How far, in points, PowerPoint's Bullets and Numbering buttons set an
+# item's text from its mark, by the text's size: up to this many points,
+# a bullet's, a number's (checked: PowerPoint 16, from 8 to 54 pt).
+_LIST_INDENTS = ((12.0, 13.5, 18.0), (18.0, 22.5, 27.0), (25.0, 27.0, 36.0), (35.0, 36.0, 40.5), (47.0, 45.0, 58.5),
+                 (math.inf, 54.0, 72.0))
+# How much further in each level is (checked: its Increase List Level).
+_LEVEL_INDENT = 36.0
+
+_ROMAN = ((1000, "m"), (900, "cm"), (500, "d"), (400, "cd"), (100, "c"), (90, "xc"), (50, "l"), (40, "xl"),
+          (10, "x"), (9, "ix"), (5, "v"), (4, "iv"), (1, "i"))
+
+
+class StringIndent(NamedTuple):
+    """Where one of an object's strings is set across its text area, in
+    inches from the area's left: its mark, if one is drawn, the text of
+    its first line, and that of the rest."""
+
+    mark: str | None
+    """The mark's text: a number's as it is counted, a bullet's kind."""
+    left: float
+    first: float
+    rest: float
+
+
+def list_indent(mark: ast.ListMark, size: float) -> tuple[float, float]:
+    """Where an item's mark and its text go, in inches from the text
+    area's left, its text `size` inches: as PowerPoint sets a list made
+    with its own buttons."""
+    points = round(size * 72.0, 3)
+    hanging = next(bullet if mark.kind == "bullet" else number
+                   for limit, bullet, number in _LIST_INDENTS if points <= limit)
+    left = _LEVEL_INDENT * (mark.level - 1)
+    return left / 72.0, (left + hanging) / 72.0
+
+
+def _number_text(style: str, n: int) -> str:
+    """The `n`th number of a list as PowerPoint writes it (checked)."""
+    if style == "paren":
+        return f"{n})"
+    if style == "circled":
+        return chr(0x245F + n) if n <= 20 else str(n)
+    if style == "alpha":
+        return chr(ord("a") + (n - 1) % 26) * ((n - 1) // 26 + 1) + "."
+    if style == "roman":
+        out = ""
+        for value, letters in _ROMAN:
+            out += letters * (n // value)
+            n %= value
+        return out + "."
+    return f"{n}."
+
+
+def _count_item(shape: Shape, i: int) -> int:
+    """Which number `shape.texts[i]`, a numbered one, has, as PowerPoint
+    counts (checked): one more than the last with the same mark on its
+    level. A string on a deeper level doesn't come between them; any
+    other does, one with no mark being on the first level. One with no
+    text has no number, and isn't counted."""
+    mark = shape.text_marks[i]
+    assert mark is not None
+    n = 1
+    for (text, _flags), before in zip(reversed(shape.texts[:i]), reversed(shape.text_marks[:i])):
+        if before is not None and before.level > mark.level:
+            continue
+        if before != mark:
+            break
+        n += bool(text)
+    return n
+
+
+def string_indents(metrics, shape: Shape) -> list[StringIndent]:
+    """Where each of `shape`'s strings is set across its text area: at its
+    left, but a list's item, whose mark hangs before it. A mark too wide
+    for that has the first line's text right after it (checked)."""
+    out = []
+    for i, (text, flags) in enumerate(shape.texts):
+        mark = shape.text_marks[i] if i < len(shape.text_marks) else None
+        if mark is None:
+            out.append(StringIndent(None, 0.0, 0.0, 0.0))
+            continue
+        left, rest = list_indent(mark, shape.text_sizes[_text_size_name(flags)])
+        if not text:  # PowerPoint draws no mark on an empty paragraph
+            out.append(StringIndent(None, left, rest, rest))
+            continue
+        if mark.kind == "bullet":
+            out.append(StringIndent(mark.style, left, rest, rest))
+            continue
+        number = _number_text(mark.style, _count_item(shape, i))
+        measure = getattr(metrics, "mark_width", None)
+        width = (measure(mark, number, text, flags, shape.text_sizes, shape.typeface, shape.lang) if measure is not None
+                 else metrics.text_width(number, flags, shape.text_sizes, shape.typeface, shape.lang))
+        out.append(StringIndent(number, left, max(rest, left + width), rest))
+    return out
+
+
+def _widest(shape: Shape, ctx: _Ctx, at_least: int = 0) -> float:
+    """How wide the widest of `shape`'s strings longer than `at_least`
+    characters is on one line, with what it is indented by."""
+    return max((indent.first + ctx.metrics.text_width(text, flags, shape.text_sizes, shape.typeface, shape.lang)
+                for (text, flags), indent in zip(shape.texts, string_indents(ctx.metrics, shape))
+                if len(text) > at_least), default=0.0)
+
+
+def _check_list(shape: Shape, ctx: _Ctx) -> None:
+    """What `bullet` and `number` can't go with."""
+    mark = next((mark for mark in shape.text_marks if mark is not None), None)
+    if mark is None:
+        return
+    if shape.kind not in _FRAMED_TEXT_KINDS and shape.kind != "text":
+        raise LayoutError(f"'{mark.kind}' is only valid on a string of an object with text in it (a box, a shape, a "
+                          f"text, ...), not of {_a(shape.kind)}")
+    if shape.vertical:
+        raise LayoutError(f"'{mark.kind}' doesn't apply to vertical text")
+    if any(flag in ("above", "below") for _text, flags in shape.texts for flag in flags):
+        raise LayoutError(f"'above' and 'below' don't go with '{mark.kind}' on one object")
 
 
 def _column_length(metrics, text: str, flags: list[str], sizes: dict[str, float] | None, typeface: str,
@@ -1620,6 +1763,19 @@ def _column_length(metrics, text: str, flags: list[str], sizes: dict[str, float]
     `column_length()`, or, for one with none, as long as it is wide."""
     length = getattr(metrics, "column_length", None) or metrics.text_width
     return length(text, flags, sizes, typeface, lang)
+
+
+def _check_list_alignment(shape: Shape, label: str | None, ctx: _Ctx) -> None:
+    """Warn about a list with no `ljust`: each item is then set by its own
+    length, and their marks don't line up."""
+    mark = next((mark for mark in shape.text_marks if mark is not None), None)
+    if mark is None or shape.just == "ljust":
+        return
+    what = label if label is not None else f'{shape.kind} "{shape.texts[0][0]}"'
+    side = "right-aligned" if shape.just == "rjust" else "centered"
+    ctx.warnings.append(LayoutWarning(
+        f"{what}: a list's items are {side}, so their {mark.kind}s don't line up; add ljust"
+        + (", not rjust" if shape.just else ""), (shape.name,) if shape.name else ()))
 
 
 def _check_text_overflow(shape: Shape, label: str | None, ctx: _Ctx) -> None:
@@ -1631,11 +1787,11 @@ def _check_text_overflow(shape: Shape, label: str | None, ctx: _Ctx) -> None:
     the text area (issue #115)."""
     if shape.wrap and shape.texts:
         width, usable = _text_area(shape, *drawn_size(shape))
-        tall = _wrapped_height(shape, width, ctx) if width > 0.0 else math.inf
+        tall = _wrapped_height(shape, width, ctx)
         if tall > usable + 1e-6:
             what = label if label is not None else f'{shape.kind} "{shape.texts[0][0]}"'
             size = (f"wrapped text overflows the usable height ({tall:.2f} in > {max(usable, 0.0):.2f} in)"
-                    if width > 0.0 else "its width leaves its text no room to wrap in")
+                    if tall < math.inf else "its width leaves its text no room to wrap in")
             advice = ("make it bigger" if shape.kind == "circle"
                       else "heighten or widen it, or leave its height out")
             ctx.warnings.append(LayoutWarning(f"{what}: {size}; {advice}", (shape.name,) if shape.name else ()))
@@ -1657,11 +1813,7 @@ def _check_text_overflow(shape: Shape, label: str | None, ctx: _Ctx) -> None:
                 (shape.name,) if shape.name else (),
             ))
         return
-    widest = max(
-        (ctx.metrics.text_width(text, flags, shape.text_sizes, shape.typeface, shape.lang)
-         for text, flags in shape.texts if len(text) > 1),
-        default=0.0,
-    )
+    widest = _widest(shape, ctx, at_least=1)
     if widest == 0.0:
         return
     usable = _text_area_width(shape)
@@ -1978,10 +2130,7 @@ def _autosize_text(shape: Shape, ctx: _Ctx) -> None:
         shape.w = sum(m.line_height(flags, sizes) for _text, flags in shape.texts) + 2 * shape.text_margin
         shape.h = longest + 2 * shape.text_vmargin
     else:
-        widest = max(
-            (m.text_width(text, flags, sizes, shape.typeface, shape.lang) for text, flags in shape.texts), default=0.0
-        )
-        shape.w = widest + 2 * shape.text_margin
+        shape.w = _widest(shape, ctx) + 2 * shape.text_margin
         shape.h = sum(m.line_height(flags, sizes) for _text, flags in shape.texts) + 2 * shape.text_vmargin
     # The object stays centered on its own position with the text shifted
     # off that center, so it grows by the shift on both sides (as pikchr's
@@ -2187,8 +2336,9 @@ _NO_STROKE = {"text": "a text", "image": "an image", "move": "a move", "block": 
 
 
 def _add_text(shape: Shape, text: str, flags: list[str], color: ast.Expr | None, ctx: _Ctx,
-              href: str | None = None) -> None:
+              href: str | None = None, mark: ast.ListMark | None = None) -> None:
     shape.texts.append((text, list(flags)))
+    shape.text_marks.append(mark)
     shape.text_colors.append(_as_color(eval_expr(color, ctx)) if color is not None else None)
     shape.text_links.append(check_link_target(href, "href") if href is not None else None)
 
@@ -2296,6 +2446,10 @@ _ROUND_KINDS = ("circle", "dot")
 @_locating
 def _apply_attribute(attr: ast.Attribute, shape: Shape, build: "_Build", ctx: _Ctx) -> None:
     if isinstance(attr, ast.LeadingDirection):
+        name = getattr(attr.amount.abs, "name", None)
+        if name in ast.LIST_STYLES and name not in ctx.vars:
+            raise LayoutError(f"'{name}' is only valid on a string of an object with text in it (a box, a shape, a "
+                              f"text, ...), not of {_a(shape.kind)}")
         length = _resolve_rel(attr.amount, ctx.vars["linewid"], ctx)
         _move_current_direction(build, shape, build.direction, length)
     elif isinstance(attr, ast.NumProperty) and shape.kind == "arc" and attr.name in ("radius", "diameter"):
@@ -2406,7 +2560,7 @@ def _apply_attribute(attr: ast.Attribute, shape: Shape, build: "_Build", ctx: _C
         else:
             shape.end_head = (attr.kind, attr.size)
     elif isinstance(attr, ast.TextAttribute):
-        _add_text(shape, attr.text, attr.flags, attr.color, ctx, attr.href)
+        _add_text(shape, attr.text, attr.flags, attr.color, ctx, attr.href, attr.mark)
     elif isinstance(attr, ast.Fit):
         build.fit = True
     elif isinstance(attr, ast.Behind):
@@ -2618,7 +2772,7 @@ def _layout_object(stmt: ast.ObjectStatement, direction: int, prev: Shape | None
         shape = Shape(kind="text", name=None, cx=0.0, cy=0.0, w=0.0, h=0.0,
                       sw=ctx.vars["thickness"], fill=ctx.vars["fill"], color=ctx.vars["stroke"],
                       text_color=ctx.vars["color"])
-        _add_text(shape, base.text, base.flags, base.color, ctx, base.href)
+        _add_text(shape, base.text, base.flags, base.color, ctx, base.href, base.mark)
         is_line = False
     elif isinstance(base, ast.ShapeBase):
         shape = Shape(kind="shape", name=None, cx=0.0, cy=0.0, w=0.0, h=0.0,
@@ -2684,6 +2838,7 @@ def _layout_object(stmt: ast.ObjectStatement, direction: int, prev: Shape | None
     if shape.vertical and any(flag in ("above", "below") for _text, flags in shape.texts for flag in flags):
         raise LayoutError("'above' and 'below' don't apply to vertical text: each string is a column of its own")
 
+    _check_list(shape, ctx)
     if shape.anchor is not None:
         if shape.vertical:
             raise LayoutError(f"'{shape.anchor}' doesn't apply to vertical text")
@@ -2860,6 +3015,7 @@ def _layout_statement(
         shape.behind = behind_target
         _resolve_handles(shape, ctx)
         _check_text_overflow(shape, shape.name if stmt.label else None, ctx)
+        _check_list_alignment(shape, shape.name if stmt.label else None, ctx)
         _check_unoutlined(shape, ctx)
         place(shape, behind_target)
         return shape, shape.out_dir

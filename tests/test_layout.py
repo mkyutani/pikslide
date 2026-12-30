@@ -28,6 +28,7 @@ from pikslide.pik.layout import (
     line_points,
     resolve_layout,
     spline_curves,
+    string_indents,
 )
 
 FIXTURES_DIR = pathlib.Path(__file__).parent / "fixtures" / "examples"
@@ -1262,3 +1263,109 @@ def test_top_and_bottom_leave_an_objects_size_alone():
     for src in ('box "a" "b" {} fit', 'text "a" {}', 'box "one two three" {} wrap width 0.6', 'box "a" {}'):
         sizes = {(s.w, s.h) for name in ("", "top", "bottom") for s in layout(src.format(name) + "\n").shapes}
         assert len(sizes) == 1
+
+
+# ---------------------------------------------------------------------------
+# Lists: bullet and number (issue #118)
+# ---------------------------------------------------------------------------
+
+
+def _marks(src: str) -> list[str | None]:
+    result = layout(src + "\n")
+    return [indent.mark for indent in string_indents(_Flat(), result.shapes[0])]
+
+
+class _Flat:
+    """0.1 inch to a character, whatever its size."""
+
+    def text_width(self, text, flags=(), text_sizes=None, typeface="", lang=""):
+        return 0.1 * len(text)
+
+    def line_height(self, flags=(), text_sizes=None):
+        return 0.2
+
+
+def _numbered(*marks: str) -> str:
+    return "box " + " ".join('"x" ' + mark for mark in marks) + " ljust"
+
+
+@pytest.mark.parametrize("marks, numbers", [
+    # Each as PowerPoint counts them (checked).
+    (["number", "number", "", "number"], ["1.", "2.", None, "1."]),
+    (["number", "number level 2", "number level 2", "number", "number level 2"], ["1.", "1.", "2.", "2.", "1."]),
+    (["number", "number paren", "number paren", "number"], ["1.", "1)", "2)", "1."]),
+    (["number", "bullet", "number"], ["1.", "", "1."]),
+    (["number", "bullet level 2", "number"], ["1.", "", "2."]),
+    (["number level 2", "number", "number level 2"], ["1.", "1.", "1."]),
+])
+def test_numbers_are_counted_as_powerpoint_counts_them(marks, numbers):
+    assert _marks(_numbered(*marks)) == numbers
+
+
+def test_an_item_with_no_text_has_no_mark_and_is_not_counted():
+    assert _marks('box "a" number "" number "b" number "" bullet "c" number ljust') == ["1.", None, "2.", None, "1."]
+
+
+@pytest.mark.parametrize("kind, n, text", [
+    ("circled", 20, "\u2473"), ("circled", 21, "21"), ("alpha", 26, "z."), ("alpha", 28, "bb."),
+    ("roman", 9, "ix."), ("roman", 14, "xiv."),
+])
+def test_numbers_are_written_as_powerpoint_writes_them(kind, n, text):
+    assert _marks(_numbered(*[f"number {kind}"] * n))[-1] == text
+
+
+@pytest.mark.parametrize("mark, medium, points", [
+    # What PowerPoint's own buttons set (checked).
+    ("bullet", 9, (0, 13.5)), ("number", 12, (0, 18)), ("bullet level 3", 10.5, (72, 85.5)),
+    ("number level 5", 10.5, (144, 162)), ("bullet", 12.5, (0, 22.5)), ("number", 18, (0, 27)), ("bullet", 24, (0, 27)),
+])
+def test_an_item_is_indented_as_powerpoint_indents_it(mark, medium, points):
+    shape = layout(f'medium = {medium}pt; box "x" {mark} ljust\n').shapes[0]
+    [indent] = string_indents(_Flat(), shape)
+    assert (indent.left * 72, indent.rest * 72) == pytest.approx(points)
+
+
+def test_fit_and_wrap_make_room_for_a_lists_indent():
+    plain, item = (resolve_layout(parse(f'box "0123456789" {mark} ljust fit\n'), metrics=_Flat()).shapes[0]
+                   for mark in ("", "bullet level 2"))
+    assert item.w - plain.w == pytest.approx(49.5 / 72) and item.h == pytest.approx(plain.h)
+    # 1.8 less the indent, 0.1875, holds 16 characters of 20.
+    plain, item = (resolve_layout(parse(f'box "{"0" * 18}" {mark} ljust wrap width 2\n'), metrics=_Flat()).shapes[0]
+                   for mark in ("", "bullet"))
+    assert item.h - plain.h == pytest.approx(0.2)
+
+
+def test_a_number_too_wide_for_its_indent_has_its_text_right_after_it():
+    shape = layout('box "x" number ljust\n').shapes[0]
+    narrow, = string_indents(_Flat(), shape)
+    assert narrow.first == narrow.rest == pytest.approx(0.25)
+    shape = layout(_numbered(*["number roman"] * 8) + "\n").shapes[0]
+    wide = string_indents(_Flat(), shape)[-1]  # viii.
+    assert (wide.first, wide.rest) == pytest.approx((0.5, 0.25))
+
+
+@pytest.mark.parametrize("src, message", [
+    ('line right "a" bullet', "'bullet' is only valid on a string of an object with text in it"),
+    ('line "a" bullet', "'bullet' is only valid on a string of an object with text in it"),
+    ('line "a" number paren', "'number' is only valid on a string of an object with text in it"),
+    ('box "a" bullet vertical', "'bullet' doesn't apply to vertical text"),
+    ('box "a" number "b" above', "'above' and 'below' don't go with 'number'"),
+])
+def test_list_errors(src, message):
+    with pytest.raises(LayoutError, match=re.escape(message)):
+        layout(src + "\n")
+
+
+def test_a_list_with_no_ljust_is_a_warning():
+    assert layout('B: box "a" bullet "b" bullet ljust fit\n').warnings == []
+    [warning] = layout('B: box "a" bullet "b" bullet fit\n').warnings
+    assert warning.message == "B: a list's items are centered, so their bullets don't line up; add ljust"
+    [warning] = layout('B: box "a" number rjust fit\n').warnings
+    assert warning.message.endswith("are right-aligned, so their numbers don't line up; add ljust, not rjust")
+
+
+def test_a_list_item_too_wide_with_its_indent_is_a_warning():
+    src = 'B: box "0123456789" {} ljust width 1.3\n'
+    assert resolve_layout(parse(src.format("")), metrics=_Flat()).warnings == []
+    [warning] = resolve_layout(parse(src.format("bullet")), metrics=_Flat()).warnings
+    assert "text overflows the usable width (1.19 in > 1.10 in)" in warning.message

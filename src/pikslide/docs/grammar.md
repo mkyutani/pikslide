@@ -228,6 +228,10 @@ string-attr     ::= "center" | "above" | "below"
                    | "big" | "small" | "major" | "medium" | "large"
                    | "color" color-value
                    | "href" STRING                   (* a hyperlink's target *)
+                   | "bullet" [ bullet-kind ] [ "level" NUMBER ]   (* a list's item *)
+                   | "number" [ number-kind ] [ "level" NUMBER ]
+bullet-kind     ::= "circle" | "square" | "box" | "diamond" | "arrow" | "check"
+number-kind     ::= "paren" | "circled" | "alpha" | "roman"
 ```
 
 An object's strings can come right after its class, before a leading
@@ -454,6 +458,12 @@ has no monospace text, which would need a font the theme doesn't name.
 Each is an error that says it isn't supported, wherever it's written, so
 it can come back later, doing what it says, without breaking a diagram.
 
+`bullet`, `number`, `level` and the kinds of the first two (`square`,
+`check`, `paren`, `circled`, `alpha`, `roman`) are not reserved: they are
+string attributes only among a string's own, right after it, and ordinary
+names elsewhere (`number = 3`). A bare length can follow a line's strings
+(`line "a" gap`), so right after those `number` alone is a variable.
+
 Semantic constraints the grammar cannot express (each is an error):
 
 - a statement in an included file that is not an `include-item`;
@@ -474,6 +484,10 @@ Semantic constraints the grammar cannot express (each is an error):
 - `aligned` on anything but a `line`, an `arrow` or a `move` of one
   segment;
 - a second `color` or `href` on one string;
+- a second `bullet` or `number` on one string, a `level` that isn't a
+  whole number from 1 to 5, and either on a string of an object with no
+  text inside it (a line, an image), or of one with `vertical` or with an
+  `above` or `below` string;
 - `radius` or `diameter` on an `oval`, whose radius is half its shorter
   side;
 - `stroke` on an object that draws no line (`text`, `image`, `move`, a
@@ -570,7 +584,8 @@ A string attribute belongs to the `STRING` right before it, and to no
 other: to set the size of every string, give it to each one
 (`"a" small "b" small`). An object may carry any number of strings; ones
 not placed `above`/`below`/`center` are stacked evenly above and below its
-center.
+center. `bullet` and `number` make a string the item of a list, with its
+mark before it ([spec.md](spec.md) §3.3).
 
 `ljust` and `rjust` are object attributes instead, applying to all of
 the object's strings: `ljust` aligns them left, `margin` in from the
@@ -597,7 +612,8 @@ same is true of `fill`/`color`/`stroke`/`thickness`, which are attribute
 keywords and lvalues both. `margin`, by contrast, is an ordinary variable. An `edge-name`, `x`
 and `y` are syntax only after a `.`, before `of`, after `with` or after
 a `go` or `then` amount, so they aren't reserved either: the parser
-reads them as points or coordinates there, and as names elsewhere. Names that are never used as syntax —
+reads them as points or coordinates there, and as names elsewhere. So are
+`bullet` and `number`, `level` and their kinds, right after a string. Names that are never used as syntax —
 `vmargin`, `layout`, `typeface`, `lang`, `primary`, `accent1`, the CSS color
 names, … — are ordinary `ID`s and are never reserved, however important
 their value is.

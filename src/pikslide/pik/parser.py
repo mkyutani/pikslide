@@ -154,6 +154,9 @@ _EXPR_START = {
 # core CLASSNAME/STRING/'[' plus `shape`/`image` (ext).
 _BASETYPE_START = {TokType.CLASSNAME, TokType.STRING, TokType.LB, TokType.SHAPE, TokType.IMAGE}
 
+# The classes a bare length can follow, their strings first: `line "a" 2`.
+_LENGTH_AFTER_TEXT = {"line", "arrow", "spline", "arc", "move"}
+
 _OBJECT_START = {TokType.PLACENAME, TokType.THIS, TokType.NTH, TokType.LAST}
 
 # A word of a handle's name (`adjust NAME`): a variable's name, or a reserved word.
@@ -278,18 +281,18 @@ class Parser:
         # leading distance, and anywhere among the attributes after it.
         base = self.parse_basetype()
         attrs: list[ast.Attribute] = []
+        line = isinstance(base, ast.ClassBase) and base.classname in _LENGTH_AFTER_TEXT
         while self.at(TokType.STRING):
-            attrs.append(self._parse_text())
+            attrs.append(self._parse_text(length_may_follow=line))
         attrs += self.parse_attribute_list()
         self._check_misplaced_attribute()
         return base, attrs
 
-    def _parse_text(self) -> ast.TextAttribute:
+    def _parse_text(self, length_may_follow: bool = False) -> ast.TextAttribute:
         """text ::= STRING { string-attr }: a line of text, and the string
         attributes that belong to it."""
         text = unescape_string(self.advance().text)
-        flags, color, href = self.parse_string_attrs()
-        return ast.TextAttribute(text, flags, color, href)
+        return ast.TextAttribute(text, *self.parse_string_attrs(length_may_follow))
 
     def _check_misplaced_attribute(self) -> None:
         """A clearer error than "unexpected token" for the words that are
@@ -297,8 +300,10 @@ class Parser:
         t = self.peek()
         if t is None:
             return
-        if t.type in _STRING_ATTR_NAME or t.type in (TokType.COLOR, TokType.HREF):
+        if t.type in _STRING_ATTR_NAME or t.type in (TokType.COLOR, TokType.HREF) or self._at_word(*ast.LIST_STYLES):
             self._error(f"'{t.text}' is a string attribute: write it right after the string it applies to")
+        if self._at_word("level") or t.type == TokType.NUMBER and self._at_word("level", offset=-1):
+            self._error("'level' goes after 'bullet' or 'number', and its kind if it has one: \"item\" bullet level 2")
         if t.type in _STROKE_ONLY:
             self._error(f"'{t.text}' is a stroke attribute: write it after 'stroke' (e.g. 'stroke {t.text}')")
 
@@ -307,8 +312,7 @@ class Parser:
             return ast.ClassBase(self.advance().text)
         if self.at(TokType.STRING):
             text = unescape_string(self.advance().text)
-            flags, color, href = self.parse_string_attrs()
-            return ast.TextBase(text, flags, color, href)
+            return ast.TextBase(text, *self.parse_string_attrs())
         if self.at(TokType.LB):
             self.advance()
             statements = self.parse_statement_list()
@@ -336,13 +340,38 @@ class Parser:
             return self.advance().text
         self._error("expected a preset shape name")
 
-    def parse_string_attrs(self) -> tuple[list[str], ast.Expr | None, str | None]:
+    def _at_word(self, *words: str, offset: int = 0) -> bool:
+        """At one of `words`, a contextual one: not reserved, an ID or a
+        class name where it means nothing else."""
+        t = self.peek(offset)
+        return t is not None and t.type in (TokType.ID, TokType.CLASSNAME) and t.text in words
+
+    def _parse_list_mark(self) -> ast.ListMark:
+        """list-mark ::= ( "bullet" | "number" ) [ kind ] [ "level" NUMBER ]
+        (docs/grammar.md, Objects)."""
+        kind = self.advance().text
+        style = self.advance().text if self._at_word(*ast.LIST_STYLES[kind]) else ""
+        level = 1
+        if self._at_word("level"):
+            self.advance()
+            t = self.peek()
+            if t is None or t.type != TokType.NUMBER or t.text not in map(str, range(1, ast.LIST_LEVELS + 1)):
+                self._error(f"'level' takes a whole number from 1 to {ast.LIST_LEVELS}")
+            level = int(self.advance().text)
+        return ast.ListMark(kind, style, level)
+
+    def parse_string_attrs(
+        self, length_may_follow: bool = False,
+    ) -> tuple[list[str], ast.Expr | None, str | None, ast.ListMark | None]:
         """The `string-attr`s after one STRING: its flags, its own `color`
-        value if it has one, and its `href` target if it has one (issue
-        #91)."""
+        value if it has one, its `href` target if it has one (issue #91),
+        and its bullet or number if it has one. Where a line's length may
+        follow (`line "a" gap`), `bullet` or `number` alone is a variable,
+        as it is not reserved."""
         flags: list[str] = []
         color: ast.Expr | None = None
         href: str | None = None
+        mark: ast.ListMark | None = None
         while True:
             t = self.peek()
             if t is None:
@@ -360,9 +389,14 @@ class Parser:
                     self._error("a string can have only one 'href'")
                 self.advance()
                 href = unescape_string(self.expect(TokType.STRING).text)
+            elif self._at_word(*ast.LIST_STYLES) and not (
+                    length_may_follow and not self._at_word("level", *ast.LIST_STYLES[t.text], offset=1)):
+                if mark is not None:
+                    self._error("a string can have only one 'bullet' or 'number'")
+                mark = self._parse_list_mark()
             else:
                 break
-        return flags, color, href
+        return flags, color, href, mark
 
     def parse_attribute_list(self) -> list[ast.Attribute]:
         attrs: list[ast.Attribute] = []

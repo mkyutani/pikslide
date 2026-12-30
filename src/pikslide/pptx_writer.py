@@ -22,6 +22,7 @@ import unicodedata
 import zipfile
 from dataclasses import dataclass
 from typing import NamedTuple
+from xml.sax.saxutils import quoteattr
 
 from PIL import ImageFont
 from pptx import Presentation
@@ -41,6 +42,7 @@ from .fonts import (
     theme_fonts_from_xml,
 )
 from .pik import ast
+from .pik.ast import ListMark
 from .pik.layout import (
     _FRAMED_TEXT_KINDS,
     LINE_LIKE,
@@ -64,6 +66,7 @@ from .pik.layout import (
     is_drawn,
     label_angle,
     line_points,
+    list_indent,
     preset_of,
     rasterize_svg,
     resolve_layout,
@@ -71,6 +74,7 @@ from .pik.layout import (
     slot_step,
     spline_curves,
     string_color,
+    string_indents,
     string_link,
     turn,
     turn_about,
@@ -109,6 +113,19 @@ _LABEL_STEP_IN = 0.10  # how far a label shifts per above/below slot step at the
 # writer sets single spacing on every paragraph explicitly, so a
 # template's own default line spacing can't change it either.
 _LINE_PITCH = 1.2
+
+
+# The marks of a list: the characters of PowerPoint's own Bullets menu,
+# each with its font, and the schemes of its Numbering menu.
+_BULLETS = {
+    "": ("Arial", "\u2022"), "circle": ("Courier New", "o"), "square": ("Wingdings", "\u00a7"),
+    "box": ("Wingdings", "q"), "diamond": ("Wingdings", "v"), "arrow": ("Wingdings", "\u00d8"),
+    "check": ("Wingdings", "\u00fc"),
+}
+_NUMBERS = {
+    "": "arabicPeriod", "paren": "arabicParenR", "circled": "circleNumDbPlain", "alpha": "alphaLcPeriod",
+    "roman": "romanLcPeriod",
+}
 
 
 def _find_measure_font() -> str | None:
@@ -328,14 +345,15 @@ _NO_LINE_END = set("「『（【〔〈《｛［‘“([{$＄￥")
 _HANGING = set("、。，．,.")
 
 
-def _wrap(runs: list[FontRun], width: float, measure=None) -> list[list[FontRun]]:
+def _wrap(runs: list[FontRun], width: float, measure=None, first: float | None = None) -> list[list[FontRun]]:
     """`runs` broken into lines no wider than `width` pixels where
     PowerPoint would break them: after a space or a hyphen, or between
     East Asian characters but as Japanese line breaking allows (_NO_LINE_START,
     _NO_LINE_END), a last comma or full stop hanging past the end
     (_HANGING), or else anywhere in what is too long for a line of its
     own. `measure(run, text)` gives a piece's length: its width, unless
-    given (a column's length, for vertical text)."""
+    given (a column's length, for vertical text). `first` is the first
+    line's width, where it isn't the others' (a list's item)."""
     pieces: list[FontRun] = []
     for run in runs:
         word = ""
@@ -367,8 +385,11 @@ def _wrap(runs: list[FontRun], width: float, measure=None) -> list[list[FontRun]
         else:
             clusters.append([piece])
 
-    room = width + 1e-6
     lines: list[list[FontRun]] = [[]]
+
+    def room() -> float:
+        return (first if first is not None and len(lines) == 1 else width) + 1e-6
+
     used = 0.0
     for cluster in clusters:
         # How much of the line it takes up: not a space at its end, nor a
@@ -379,10 +400,10 @@ def _wrap(runs: list[FontRun], width: float, measure=None) -> list[list[FontRun]
         needed = sum(length(piece) for piece in head)
         if not (head and text in _HANGING):
             needed += length(last, text)
-        if lines[-1] and used + needed > room:
+        if lines[-1] and used + needed > room():
             lines.append([])
             used = 0.0
-        if needed <= room:
+        if needed <= room():
             lines[-1] += cluster
             used += sum(length(piece) for piece in cluster)
             continue
@@ -392,10 +413,10 @@ def _wrap(runs: list[FontRun], width: float, measure=None) -> list[list[FontRun]
             rest = piece.text
             while rest:
                 stem = rest.rstrip(" ")
-                n = next((k for k in range(len(stem), 0, -1) if used + length(piece, stem[:k]) <= room), 0)
+                n = next((k for k in range(len(stem), 0, -1) if used + length(piece, stem[:k]) <= room()), 0)
                 if n == len(stem):
                     n = len(rest)
-                elif n + 1 == len(stem) and stem[n] in _HANGING and (n or lines[-1]) and used <= room:
+                elif n + 1 == len(stem) and stem[n] in _HANGING and (n or lines[-1]) and used <= room():
                     n += 1
                 elif n == 0 and not lines[-1]:
                     n = 1
@@ -476,6 +497,7 @@ class PilFontMetrics:
         self.substitute = _find_measure_font()
         self._cache: dict[tuple, ImageFont.FreeTypeFont] = {}
         self._faces: dict[tuple, tuple[str, int] | None] = {}
+        self._mark_fonts: dict[tuple, tuple | None] = {}
         self._coverage: dict[tuple[str, int], frozenset[int]] = {}
         self.missing: set[str] = set()
         """Family names asked for but not installed here."""
@@ -612,16 +634,66 @@ class PilFontMetrics:
 
     def line_widths(
         self, text: str, flags: list[str], text_sizes: dict[str, float] | None, typeface: str, lang: str,
-        width: float,
+        width: float, first: float | None = None,
     ) -> list[float]:
         """How wide, in inches, each line of `text` is, broken where
         PowerPoint breaks it (_wrap()) in a text area `width` inches wide
-        (`wrap`, issue #115)."""
+        (`wrap`, issue #115), or `first` for the first line."""
         size_pt = self._size_pt(flags, text_sizes)
         size_px = max(1, round(size_pt * _MEASURE_SCALE))
         em = size_px / size_pt * 72.0  # pixels to the inch, at a whole size_px
         runs = self._runs(text, flags, text_sizes, typeface, size_px, lang)
-        return [sum(run.length() for run in line) / em for line in _wrap(runs, width * em)]
+        return [sum(run.length() for run in line) / em 
+                for line in _wrap(runs, width * em, first=None if first is None else first * em)]
+
+    def _mark_font(self, family: str, bold: bool, italic: bool, size_px: int) -> tuple | None:
+        """The font of `family` a list's marks are drawn in, its file and
+        index, and whether it is to be emboldened; None if it isn't
+        installed. That is no reason for a warning, as a text's is: the
+        marks alone are drawn in it."""
+        key = (family, bold, italic, size_px)
+        if key not in self._mark_fonts:
+            face = self._index.find(family, bold, italic) if family else None
+            self._mark_fonts[key] = None if face is None else (
+                ImageFont.truetype(face.path, size_px, index=face.index,
+                                   encoding="symb" if family == "Wingdings" else ""),
+                (face.path, face.index), bold and not face.bold)
+        return self._mark_fonts[key]
+
+    def mark_run(self, mark: ListMark, label: str, text: str, flags: list[str], typeface: str, size_px: int,
+                 lang: str = DEFAULT_LANG) -> FontRun | None:
+        """The mark of a list's item `text` as drawn, `label` being its
+        text (layout.StringIndent.mark): a number bold or italic as the
+        item is, a bullet neither (checked). None for a bullet whose font
+        isn't installed here, which --renderer direct draws a stand-in for."""
+        if mark.kind == "bullet":
+            family, char = _BULLETS[mark.style]
+            found = self._mark_font(family, False, False, size_px)
+            return FontRun(char, *found) if found is not None else None
+        bold, italic = "bold" in flags, "italic" in flags
+        family, ea = self._families(["major"], typeface, text, lang)
+        found = self._mark_font(family, bold, italic, size_px)
+        if mark.style == "circled" and not typeface:
+            # In the theme's East Asian font, if it names one, or if the
+            # item is East Asian text; else in its Latin one, or, where
+            # that has no circled digits, another (checked).
+            if (self._theme_fonts.major_ea or text_language(text, lang) is not None
+                    or found is None or ord(label[0]) not in glyph_coverage(*found[1])):
+                found = self._mark_font(ea, bold, italic, size_px) or found
+        if found is None:
+            path = self.substitute
+            found = (ImageFont.truetype(path, size_px) if path else ImageFont.load_default(size_px),
+                     (path, 0) if path else None, bold)
+        return FontRun(label, *found)
+
+    def mark_width(self, mark: ListMark, label: str, text: str, flags: list[str],
+                   text_sizes: dict[str, float] | None, typeface: str, lang: str = DEFAULT_LANG) -> float:
+        """How wide, in inches, a number of a list is (mark_run())."""
+        size_pt = self._size_pt(flags, text_sizes)
+        size_px = max(1, round(size_pt * _MEASURE_SCALE))
+        run = self.mark_run(mark, label, text, flags, typeface, size_px, lang)
+        assert run is not None
+        return run.length() * size_pt / size_px / 72.0
 
     def line_height(self, flags: list[str] = (), text_sizes: dict[str, float] | None = None) -> float:
         return _LINE_PITCH * self._size_pt(flags, text_sizes) / 72.0
@@ -973,7 +1045,38 @@ def _apply_text(pptx_shape, shape: Shape) -> None:
             para.space_before = Inches(shape.text_split)
         para.alignment = _alignment(flags)
         para.line_spacing = 1.0  # see _LINE_PITCH
+        _apply_mark(para, shape, i, flags)
         _add_string_run(para, shape, i, text, flags)
+
+
+def _apply_mark(para, shape: Shape, i: int, flags: list[str]) -> None:
+    """Make `para` the item of a list `shape.texts[i]` is (issue #118): its
+    mark, in its text's color and size, and its hanging indent, as
+    PowerPoint's own Bullets and Numbering write them; or no item, with no
+    indent, whatever a template's own text style says. Each a child of
+    `a:pPr` that goes after the spacing."""
+    pPr = para._p.get_or_add_pPr()
+    mark = shape.text_marks[i] if i < len(shape.text_marks) else None
+    if mark is None:
+        pPr.set("marL", "0")
+        pPr.set("indent", "0")
+        pPr.append(parse_xml(f"<a:buNone {nsdecls('a')}/>"))
+        return
+    left, text = list_indent(mark, shape.text_sizes[_text_size_name(flags)])
+    pPr.set("marL", str(Inches(text)))
+    pPr.set("indent", str(-Inches(text - left)))
+    if mark.level > 1:
+        pPr.set("lvl", str(mark.level - 1))
+    if mark.kind == "bullet":
+        family, char = _BULLETS[mark.style]
+        font = f'typeface="{family}"' + (' pitchFamily="2" charset="2"' if family == "Wingdings" else "")
+        what = f'<a:buChar {nsdecls("a")} char="{char}"/>'
+    else:
+        font = f"typeface={quoteattr(shape.typeface or ('+mj-ea' if mark.style == 'circled' else '+mj-lt'))}"
+        what = f'<a:buAutoNum {nsdecls("a")} type="{_NUMBERS[mark.style]}"/>'
+    for xml in (f"<a:buClrTx {nsdecls('a')}/>", f"<a:buSzTx {nsdecls('a')}/>", f"<a:buFont {nsdecls('a')} {font}/>",
+                what):
+        pPr.append(parse_xml(xml))
 
 
 def _add_string_run(para, shape: Shape, i: int, text: str, flags: list[str]) -> None:
@@ -1488,7 +1591,8 @@ def _text_rects(shape: Shape, metrics: PilFontMetrics) -> list[tuple[float, floa
     a line's labels in their boxes (_line_label_rects()), an image's text
     centred on it, and any other object's in its text frame, anchored
     and inset as _apply_text() sets it. Text that wraps is taken
-    as one line the width of its frame, but with `wrap` as its lines."""
+    as one line the width of its frame, but with `wrap` as its lines. A
+    list's item is taken with its mark."""
     if not shape.texts:
         return []
     if shape.vertical:
@@ -1528,10 +1632,13 @@ def _text_rects(shape: Shape, metrics: PilFontMetrics) -> list[tuple[float, floa
     heights = [metrics.line_height(flags, shape.text_sizes) for _text, flags in shape.texts]
     widths = [metrics.text_width(text, flags, shape.text_sizes, shape.typeface, shape.lang)
               for text, flags in shape.texts]
-    if shape.wrap and (area := _text_area_width(shape)) > 0:
-        lines = [wrapped_widths(metrics, shape, text, flags, area) for text, flags in shape.texts]
-        heights = [h * len(line) for h, line in zip(heights, lines)]
-        widths = [max(line) for line in lines]
+    indents = string_indents(metrics, shape)
+    lines = wrapped_widths(metrics, shape, _text_area_width(shape)) if shape.wrap else None
+    if lines is None:
+        lines = [[w] for w in widths]
+    heights = [h * len(line) for h, line in zip(heights, lines)]
+    widths = [max(indent.first + line[0], *(indent.rest + w for w in line[1:])) - indent.left if line[1:]
+              else indent.first + line[0] - indent.left for indent, line in zip(indents, lines)]
     split = 0.0 if image else shape.text_split
     first_below = None
     if split > 0:
@@ -1542,17 +1649,17 @@ def _text_rects(shape: Shape, metrics: PilFontMetrics) -> list[tuple[float, floa
     else:
         top = shape.cy + (0.0 if image else shape.text_dy) + (sum(heights) + split) / 2
     out = []
-    for i, ((_text, flags), w, h) in enumerate(zip(shape.texts, widths, heights)):
+    for i, ((_text, flags), w, h, indent) in enumerate(zip(shape.texts, widths, heights, indents)):
         if i == first_below:
             top -= split
         if usable is not None:
-            w = min(w, usable)
+            w = min(w, usable - indent.left)
         if "ljust" in flags and not image:
-            left = shape.cx - own_w / 2 + margin
+            left = shape.cx - own_w / 2 + margin + indent.left
         elif "rjust" in flags and not image:
             left = shape.cx + own_w / 2 - margin - w
         else:
-            left = shape.cx - w / 2
+            left = shape.cx - w / 2 + indent.left / 2
         out.append((left, top - h, left + w, top))
         top -= h
     return out

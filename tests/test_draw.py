@@ -9,11 +9,11 @@ import pathlib
 import re
 
 import pytest
-from PIL import Image, ImageChops, ImageFilter, ImageStat
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageStat
 from pptx import Presentation
 from pptx.opc.constants import RELATIONSHIP_TYPE as RT
 
-from pikslide.draw import _dashes, _pixels, _wrap, draw
+from pikslide.draw import _dashes, _draw_bullet, _pixels, _wrap, draw
 from pikslide.fonts import installed_fonts
 from pikslide.pik import parse
 from pikslide.pik.layout import preset_of
@@ -363,3 +363,18 @@ def test_text_at_the_top_or_the_bottom_is_drawn_where_the_warnings_take_it_to_be
     outline = red.point(lambda v: 255 if v < 100 else 0).getbbox()
     ink = ImageChops.subtract(red, blue).point(lambda v: 255 if v > 150 else 0).getbbox()
     assert ((ink[1] + ink[3]) / 2 - outline[1]) / 200 == pytest.approx((top + bottom) / 2, abs=0.06)
+
+
+def test_the_first_line_of_an_item_can_be_shorter_than_the_rest():
+    font = _Font()
+    runs = [FontRun("one two three four", font, None, False)]
+    assert ["".join(run.text for run in line) for line in _wrap(runs, 100, first=60)] == ["one", "two three", "four"]
+
+
+@pytest.mark.parametrize("kind", ["", "circle", "square", "box", "diamond", "arrow", "check"])
+def test_a_bullet_whose_font_is_missing_has_a_stand_in(kind):
+    # Issue #118: at the left of the baseline, within its indent.
+    image = Image.new("RGB", (100, 100), "white")
+    _draw_bullet(ImageDraw.Draw(image), (10, 60), kind, 40, (0, 0, 0))
+    x0, y0, x1, y1 = ImageChops.invert(image).getbbox()
+    assert 10 <= x0 < x1 <= 10 + 40 * 13.5 / 12 and 25 <= y0 < y1 <= 62

@@ -16,7 +16,8 @@ from pptx.enum.text import PP_ALIGN
 from pptx.oxml.ns import qn
 from pptx.util import Inches
 
-from pikslide.pik import parse
+from pikslide.fonts import FontIndex
+from pikslide.pik import ast, parse
 from pikslide.pik.layout import LayoutError
 from pikslide.pik.layout import flatten_shapes
 from pikslide.pptx_writer import (
@@ -1301,3 +1302,44 @@ def test_text_at_the_top_is_clear_of_an_object_at_the_middle():
         return any("A" in w.objects for w in resolve_for_pptx(parse(src.format(name))).warnings)
 
     assert (warned(""), warned("top"), warned("bottom")) == (True, False, False)
+
+
+def test_a_list_is_powerpoints_own(tmp_path: pathlib.Path):
+    # Issue #118: its marks, their fonts and the hanging indent.
+    src = ('box "Title" "a" bullet "b" bullet check level 2 "c" number "d" number circled "e" number roman '
+           'ljust fit\ntypeface = "Arial"; box "f" number ljust fit\n')
+    first, second = render(src, tmp_path).slides[0].shapes
+    items = []
+    for para in [*first.text_frame.paragraphs, *second.text_frame.paragraphs]:
+        pPr = para._p.pPr
+        what = pPr[-1]
+        font = pPr.find(qn("a:buFont"))
+        items.append((what.get("char") or what.get("type"), None if font is None else font.get("typeface"),
+                      int(pPr.get("marL")) / 12700, int(pPr.get("indent")) / 12700, pPr.get("lvl")))
+        # In the order the schema has them, after the spacing.
+        assert pPr[0].tag == qn("a:lnSpc")
+    assert items == [
+        (None, None, 0, 0, None), ("\u2022", "Arial", 13.5, -13.5, None), ("\u00fc", "Wingdings", 49.5, -13.5, "1"),
+        ("arabicPeriod", "+mj-lt", 18, -18, None), ("circleNumDbPlain", "+mj-ea", 18, -18, None),
+        ("romanLcPeriod", "+mj-lt", 18, -18, None), ("arabicPeriod", "Arial", 18, -18, None)]
+    # A string with no mark has none, whatever a template's text style says.
+    assert first.text_frame.paragraphs[0]._p.pPr[-1].tag == qn("a:buNone")
+
+
+def test_a_lists_missing_mark_font_is_no_warning():
+    metrics = PilFontMetrics(font_index=FontIndex([]))
+    metrics.missing.clear()
+    assert metrics.mark_run(ast.ListMark("bullet", "check"), "check", "a", [], "", 20) is None
+    assert metrics.mark_width(ast.ListMark("number"), "1.", "a", [], None, "") > 0
+    assert metrics.missing == set()
+
+
+def test_a_list_items_place_takes_in_its_mark():
+    src = 'box "one two three four five six" bullet level 2 ljust wrap width 2\n'
+    [shape] = resolve_for_pptx(parse(src)).shapes
+    metrics = PilFontMetrics()
+    [(x0, _y0, x1, _y1)] = _text_rects(shape, metrics)
+    lines = metrics.line_widths("one two three four five six", ["ljust"], None, "", "ja-JP", 1.8 - 49.5 / 72)
+    assert len(lines) > 1
+    assert x0 == pytest.approx(-1 + 0.1 + 0.5)
+    assert x1 - x0 == pytest.approx(13.5 / 72 + max(lines))

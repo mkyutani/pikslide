@@ -384,6 +384,15 @@ class Justify(Attribute):
 
 
 @dataclass
+class Anchor(Attribute):
+    """``top`` / ``bottom``: an object attribute, setting all of the
+    object's strings at the top or the bottom of its text area
+    (docs/spec.md SS3.3)."""
+
+    name: str  # 'top', 'bottom'
+
+
+@dataclass
 class Stroke(Attribute):
     """``stroke stroke-attr...`` (docs/grammar.md, Objects): the look of
     an object's line or outline. `attrs` are the ColorProperty

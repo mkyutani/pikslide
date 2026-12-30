@@ -321,7 +321,8 @@ class _Painter:
     def _frame_text(self, shape: Shape, preset: str, w: float, h: float, adjust: dict) -> list[_TextLine]:
         """Where `shape`'s strings go, as pptx_writer._apply_text() sets
         them: in its preset's text rectangle, less `margin` and `vmargin`
-        (above/below moving them), middle-anchored, wrapped unless `fit`
+        (above/below moving them), in its middle or at its `top` or
+        `bottom`, wrapped unless `fit`
         sized the shape to them."""
         l, t, r, b = text_rect(preset, w, h, adjust)
         if shape.flip_h:
@@ -336,7 +337,7 @@ class _Painter:
         frame = (l + shape.text_margin, t + top, r - shape.text_margin, b - bottom)
         if shape.vertical:
             return self._layout_columns(shape, frame, wrap=not shape.fit)
-        return self._layout_text(shape, frame, wrap=not shape.fit, split=shape.text_split)
+        return self._layout_text(shape, frame, wrap=not shape.fit, split=shape.text_split, anchor=shape.anchor)
 
     def _layout_columns(self, shape: Shape, frame: tuple[float, float, float, float], wrap: bool) -> list[_TextColumn]:
         """`shape`'s strings set vertically in `frame` (`vertical`, issue
@@ -373,9 +374,11 @@ class _Painter:
         return columns
 
     def _layout_text(self, shape: Shape, frame: tuple[float, float, float, float], wrap: bool,
-                     split: float = 0.0, anchor_top: bool = False) -> list[_TextLine]:
+                     split: float = 0.0, anchor: str | None = None) -> list[_TextLine]:
         """`shape`'s strings set in `frame` (l, t, r, b inches), a paragraph
-        each, at single spacing (_LINE_PITCH), aligned as their flags say."""
+        each, at single spacing (_LINE_PITCH), aligned as their flags say, at the `anchor`
+        end of the frame (`top`, `bottom`; None, in the middle); too tall
+        for it, they run out of it at the other."""
         fl, ft, fr, fb = frame
         first_below = None
         if split > 0:
@@ -403,7 +406,7 @@ class _Painter:
                 lines.append(_TextLine(x, width, before, _LINE_PITCH * size_in, ratio * size_in, line_runs, color,
                                        center, string_link(shape, i, _SLIDES)))
         total = sum(line.before + line.pitch for line in lines)
-        y = ft if anchor_top else ft + ((fb - ft) - total) / 2
+        y = ft if anchor == "top" else fb - total if anchor == "bottom" else ft + ((fb - ft) - total) / 2
         for line in lines:
             y += line.before
             line.top = y
@@ -456,7 +459,7 @@ class _Painter:
             w, h = x1 - x0, y1 - y0
             if not angle:
                 left, top = self.tf.point((x0, y1))
-                for line in self._layout_text(label, (left, top, left + w, top + h), wrap=False, anchor_top=True):
+                for line in self._layout_text(label, (left, top, left + w, top + h), wrap=False, anchor="top"):
                     line.draw(draw, self._px)
                 continue
             # Drawn level in a tile of its own, centered on the box's center, then turned.
@@ -465,7 +468,7 @@ class _Painter:
             tile = Image.new("RGBA", (size, size), (0, 0, 0, 0))
             left, top = size / 2 / self.scale - w / 2, size / 2 / self.scale - h / 2
             tile_draw = ImageDraw.Draw(tile)
-            for line in self._layout_text(label, (left, top, left + w, top + h), wrap=False, anchor_top=True):
+            for line in self._layout_text(label, (left, top, left + w, top + h), wrap=False, anchor="top"):
                 line.draw(tile_draw, self._px)
             tile = tile.rotate(angle, resample=Image.Resampling.BICUBIC, center=(size / 2, size / 2))
             cx, cy = self._px(self.tf.point(((x0 + x1) / 2, (y0 + y1) / 2)))

@@ -1242,3 +1242,23 @@ def test_fit_makes_an_ovals_text_rectangle_hold_its_text():
 def test_an_ovals_radius_is_its_own(attr: str):
     with pytest.raises(LayoutError, match=re.escape("on an oval: its ends are always half circles")):
         layout(f"oval {attr}\n")
+
+
+@pytest.mark.parametrize("src, message", [
+    ('line "a" top', "'top' sets an object's text at its top: it's only valid on an object with text in it"),
+    ('dot bottom', "'bottom' sets an object's text at its bottom"),
+    ('[ box ] top', "not a block"),
+    ('move top', "not a move"),
+    ('box "a" vertical top', "'top' doesn't apply to vertical text"),
+    ('box "a" above bottom', "'above' and 'below' place text from the object's center"),
+    ('box top "a" below', "'above' and 'below' place text from the object's center"),
+])
+def test_top_and_bottom_errors(src, message):
+    with pytest.raises(LayoutError, match=re.escape(message)):
+        layout(src + "\n")
+
+
+def test_top_and_bottom_leave_an_objects_size_alone():
+    for src in ('box "a" "b" {} fit', 'text "a" {}', 'box "one two three" {} wrap width 0.6', 'box "a" {}'):
+        sizes = {(s.w, s.h) for name in ("", "top", "bottom") for s in layout(src.format(name) + "\n").shapes}
+        assert len(sizes) == 1

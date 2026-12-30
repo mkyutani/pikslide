@@ -471,6 +471,30 @@ The text area is that rectangle less `margin` on each side.
   widths, so wrapped text is never silent; a one-character string cannot
   wrap and is exempt.
 
+**Text at the top or the bottom.** An object's strings are set, as one
+block, in the middle of its text area's height. `top` sets them at its
+top, `vmargin` below that of the text rectangle, and `bottom` at its
+bottom, as PowerPoint's own anchor does (`a:bodyPr/@anchor`).
+
+```pikslide
+Plan: box "Plan" bold "Scope and dates" top ljust width 1.8 height 1.2
+Zone: box "Internal network" bottom width 4 height 2
+```
+
+- They are object attributes, for all of its strings, and go with `ljust`
+  or `rjust`, which align the strings across, and with `wrap`.
+- The text area is the shape's own, so a diamond's `top` is a quarter of
+  its height down, not at its upper corner. It turns with a turned shape.
+- Text taller than the area runs out of it at the other end (in the
+  middle, at both).
+- An object sized to its text (`fit`) has no room to spare, and they
+  change nothing, unless its shape gives it some: a circle is as tall as
+  its text is wide.
+- It is an error to give both, or either with `vertical` or with an
+  `above` or `below` string, which is placed from the object's center;
+  or on an object with no text inside it: a line, an image, a block, a
+  `dot` or a `move`.
+
 **Wrapped text.** `wrap` breaks an object's strings into lines where they
 reach its width: a text of a given width, as tall as its lines.
 

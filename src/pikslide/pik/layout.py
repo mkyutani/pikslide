@@ -546,6 +546,9 @@ class Shape:
     the object's width, which is meant; and, with no height given, the
     object as tall as they are (_wrap_height()). `fit` stays False, so
     that a renderer wraps the text."""
+    anchor: str | None = None
+    """`top` or `bottom` (issue #116): its text set at that end of its
+    text area; None, in the middle."""
     connector_path: str = "straight"
     """`path NAME`: the form of an attached line's connector."""
     ends_named: tuple["Shape | None", "Shape | None"] = field(default=(None, None), compare=False, repr=False)
@@ -1547,8 +1550,9 @@ def drawn_size(shape: Shape) -> tuple[float, float]:
     return shape.drawn or (shape.w, shape.h)
 
 
-def _text_area(shape: Shape, w: float, h: float) -> tuple[float, float]:
-    """The width and height PowerPoint sets `shape`'s text in, drawn `w` x
+def _text_area_rect(shape: Shape, w: float, h: float) -> tuple[float, float, float, float]:
+    """Where PowerPoint sets `shape`'s text (left, top, right, bottom, in
+    inches from its top left corner, unturned and unflipped), drawn `w` x
     `h`: its preset's text rectangle (text_area.text_rect()), less `margin`
     on each side and `vmargin` at the top and bottom. A diamond's rectangle
     is its middle half, a circle's its inscribed square, a parallelogram's
@@ -1559,7 +1563,27 @@ def _text_area(shape: Shape, w: float, h: float) -> tuple[float, float]:
         # As pptx_writer sets it: the corner radius over the shorter side.
         adjust = {"adj": min(0.5, shape.rad / min(w, h)) * 100000}
     left, top, right, bottom = text_rect(preset, w, h, {**adjust, **shape.adjust})
-    return right - left - 2 * shape.text_margin, bottom - top - 2 * shape.text_vmargin
+    return (left + shape.text_margin, top + shape.text_vmargin,
+            right - shape.text_margin, bottom - shape.text_vmargin)
+
+
+def _text_area(shape: Shape, w: float, h: float) -> tuple[float, float]:
+    """The width and height of `shape`'s text area (_text_area_rect())."""
+    left, top, right, bottom = _text_area_rect(shape, w, h)
+    return right - left, bottom - top
+
+
+def anchored_top(shape: Shape, height: float) -> float:
+    """The y (up) of the top of a text block `height` tall set at the end
+    of `shape`'s text area its `anchor` names, before the shape is turned.
+    Text taller than the area runs out of it at the other end."""
+    w, h = drawn_size(shape)
+    _left, top, _right, bottom = _text_area_rect(shape, w, h)
+    at_top = shape.anchor == "top"
+    if shape.flip_v:
+        # The area is mirrored, and the text upside down in it.
+        top, bottom, at_top = h - bottom, h - top, not at_top
+    return shape.cy + h / 2 - (top if at_top else bottom - height)
 
 
 def _text_area_width(shape: Shape) -> float:
@@ -2326,6 +2350,11 @@ def _apply_attribute(attr: ast.Attribute, shape: Shape, build: "_Build", ctx: _C
             _apply_attribute(sub, shape, build, ctx)
     elif isinstance(attr, ast.Justify):
         shape.just = attr.name
+    elif isinstance(attr, ast.Anchor):
+        if shape.kind not in _FRAMED_TEXT_KINDS and shape.kind != "text":
+            raise LayoutError(f"'{attr.name}' sets an object's text at its {attr.name}: it's only valid on an object "
+                              f"with text in it (a box, a shape, a text, ...), not {_a(shape.kind)}")
+        shape.anchor = attr.name
     elif isinstance(attr, ast.BoolProperty):
         if attr.name == "cw":
             shape.cw = True
@@ -2654,6 +2683,13 @@ def _layout_object(stmt: ast.ObjectStatement, direction: int, prev: Shape | None
 
     if shape.vertical and any(flag in ("above", "below") for _text, flags in shape.texts for flag in flags):
         raise LayoutError("'above' and 'below' don't apply to vertical text: each string is a column of its own")
+
+    if shape.anchor is not None:
+        if shape.vertical:
+            raise LayoutError(f"'{shape.anchor}' doesn't apply to vertical text")
+        if any(flag in ("above", "below") for _text, flags in shape.texts for flag in flags):
+            raise LayoutError(f"'above' and 'below' place text from the object's center, "
+                              f"'{shape.anchor}' at its {shape.anchor}: use one or the other")
 
     if shape.wrap:
         _check_wrap(shape, build)

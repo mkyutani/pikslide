@@ -146,7 +146,7 @@ def test_llm_holds_every_entry_once_a_line():
     assert "[Label:] box [attribute ...]" not in text
     assert '\n[Label:] image "PATH" [attribute ...]: ' in text
     # the classes' shared ATTRIBUTES once, under the first, naming the others
-    assert text.count('text: "string" [flag ...] ..., ljust, rjust;') == 1
+    assert text.count('text: "string" [flag ...] ..., ljust, rjust, top, bottom;') == 1
     assert text.count('text: "string" [flag ...] ..., ljust, rjust, aligned;') == 1
     assert "--help flags" not in text and "--help arrowheads" not in text
     assert "Attributes (also circle, ellipse, " in text and "Attributes (also arrow, spline, " in text

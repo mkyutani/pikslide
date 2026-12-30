@@ -64,7 +64,7 @@ class Entry:
 
 
 _CLOSED_ATTRIBUTES = """\
-text     "string" [flag ...] ...  ljust  rjust
+text     "string" [flag ...] ...  ljust  rjust  top  bottom
          (lines of text, among the rest: --help flags)
 size     width W (wid)  height H (ht)  radius R (rad)  fit  wrap
 style    fill C  stroke [C] [thickness T] [thick] [thin] [dashed [L]]
@@ -280,7 +280,15 @@ ENTRIES: tuple[Entry, ...] = (
                "left (right) edges, margin in from the left (right) side of a box or other "
                "closed shape, or from the left (right) end of a line. On a text, `at P` "
                "puts its left (right) edge at P. Not both on one object.",
-          example='box "one" "three" ljust width 2', group="attribute", see=("flags", "margin")),
+          example='box "one" "three" ljust width 2', group="attribute", see=("top", "flags", "margin")),
+    Entry(("top", "bottom"), "set the object's text at its top or bottom; the top and bottom edge points",
+          synopsis=('CLASS "string" ... top', 'CLASS "string" ... bottom', "X.top", "X.bottom"),
+          body="As an object attribute, for all its strings at once: they go vmargin below the top "
+               "(above the bottom) of the shape's text area, not in its middle. Not both on one "
+               "object, nor with above, below or vertical. As an edge: the middle of the object's "
+               "top or bottom side (also `.n`, `.s`).",
+          example='box "Plan" bold "Scope and dates" top ljust width 1.8 height 1.2', group="attribute",
+          see=("ljust", "wrap", "vmargin", "edges")),
     Entry(("center",), "centered text; the center edge point", synopsis=('"string" center', "X.center"),
           body="As a string attribute: centered, on the center line. As an edge: the object's "
                "center (also `.c`).", group="flag", see=("flags", "edges")),
@@ -361,7 +369,7 @@ ENTRIES: tuple[Entry, ...] = (
           body="With no height given, the object is as tall as the lines; with one, lines taller than it "
                "are a warning. A text needs a width. Not with fit, vertical, or above and below.",
           example='text "Heading" bold "A long body, broken where it reaches the width." ljust wrap width 2',
-          group="attribute", see=("fit", "width", "ljust")),
+          group="attribute", see=("fit", "width", "ljust", "top")),
     Entry(("group",), "writes a block as one PowerPoint group",
           body="Its objects then move together in PowerPoint.",
           example='[ G: diamond; text "?" at G ] group', group="attribute"),
@@ -402,7 +410,7 @@ ENTRIES: tuple[Entry, ...] = (
 
     # --- positions and references ------------------------------------------
     Entry(("edges", "n", "north", "ne", "e", "east", "se", "s", "south", "sw", "w", "west", "nw",
-           "c", "t", "top", "bot", "bottom", "start", "end"),
+           "c", "t", "bot", "start", "end"),
           "points on an object: .n .ne .e ... .c, start/end of a line",
           synopsis=("OBJECT.EDGE", "EDGE of OBJECT"),
           body="Compass points of an object's bounding box: n, ne, e, se, s, sw, w, nw "
@@ -1221,6 +1229,8 @@ _LLM_BODIES = {
                "ends along it. Only a line, arrow or move of one segment.",
     "ljust": "Object attribute, all strings: margin in from a closed shape's side or a line's end. On a text, "
              "at P = that edge at P. Not both.",
+    "top": "Object attribute, all strings; else in the middle. Not both, nor with above, below, vertical. As an "
+           "edge: .n, .s.",
     "center": "String attribute: on the center line. As an edge: .c.",
     "small": "big = large; last on a string wins.",
     "from": "Each to ends a segment. An object = its center; with chop, its edge facing the line.",
@@ -1273,7 +1283,7 @@ _LLM_INTRO = f"""\
 A program is statements, one per line (or ;): CLASS [attribute ...], an object (box circle ellipse oval diamond cylinder file dot text line arrow spline arc move, shape NAME, image "PATH", [ ... ] a block); Name: CLASS ..., a labeled object (Name, Name.e, ...); right | down | left | up, the direction objects chain in; name = value, a variable (boxwid = 1, fill = accent2). A label starts uppercase (Web: box → Web.e), a variable lowercase (gap = 0.3 → Web.e + (gap, 0)).
 Comments: # or // to the end of the line, /* ... */. A line ending in \\ goes on. Numbers are inches, or carry a unit: 2cm 5mm 9pt 96px 1pc 1in. Expressions: + - * / and parentheses. A variable is set with =, or changed with += -= *= /=.
 Placement: each object follows the previous, edge to edge, in the current direction (initially right); a line starts where the previous object ends. at P / with .EDGE at P place explicitly; from P to Q and then shape a line; chop ends a line at the joined objects' edges. P: edge A.n .ne .e .se .s .sw .w .nw .c, (1, 2), A.e + (0.5, 0), 0.5 below A.s, 1/2<A, B>, a line's A.start, A.end. Sizes, coordinates: A.wid, A.ht, A.rad, P.x, P.y.
-Text: strings = lines of text, in order: box "Title" bold "note" small; "say \\"hi\\"" = a quote, "\\\\" = a backslash. A string attribute (bold, small, above, color C, ...) applies to the string just before it; object attributes (ljust, at, fill, ...) go before, between or after strings. fit sizes the object to its text; wrap breaks long text at its width. A line's strings sit at its middle: above/below a level line; beside an upright one, right with ljust, left with rjust.
+Text: strings = lines of text, in order: box "Title" bold "note" small; "say \\"hi\\"" = a quote, "\\\\" = a backslash. A string attribute (bold, small, above, color C, ...) applies to the string just before it; object attributes (ljust, top, at, fill, ...) go before, between or after strings. fit sizes the object to its text; wrap breaks long text at its width. A line's strings sit at its middle: above/below a level line; beside an upright one, right with ljust, left with rjust.
 Example:
 {INTRO_EXAMPLE}"""
 

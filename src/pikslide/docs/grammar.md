@@ -613,7 +613,8 @@ keywords and lvalues both. `margin`, by contrast, is an ordinary variable. An `e
 and `y` are syntax only after a `.`, before `of`, after `with` or after
 a `go` or `then` amount, so they aren't reserved either: the parser
 reads them as points or coordinates there, and as names elsewhere. So are
-`bullet` and `number`, `level` and their kinds, right after a string. Names that are never used as syntax —
+`bullet` and `number`, `level` and their kinds, right after a string.
+Names that are never used as syntax —
 `vmargin`, `layout`, `typeface`, `lang`, `primary`, `accent1`, the CSS color
 names, … — are ordinary `ID`s and are never reserved, however important
 their value is.

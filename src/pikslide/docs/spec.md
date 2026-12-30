@@ -512,8 +512,9 @@ text "Heading" bold "A long body, broken into lines where it reaches the width."
 - The lines break where PowerPoint breaks them, measured with the fonts
   `fit` measures with: after a space or a hyphen, or between East Asian
   characters as Japanese line breaking allows, a 、 or a 。 that ends a
-  line hanging past it where there is no room for it. Where PowerPoint draws another font, it
-  may break them elsewhere, and need a line more or less.
+  line hanging past it where there is no room for it. Where PowerPoint
+  draws another font, it may break them elsewhere, and need a line more
+  or less.
 - Each string is a paragraph, with its own attributes, and `ljust` and
   `rjust` align them all, as without `wrap`. That the text wraps is no
   warning: it's meant.
@@ -550,9 +551,9 @@ box "This term" bold \
   80%. Numbers are in the text's size and the theme's heading font, as
   PowerPoint sets them, or in the `typeface` if one is set.
 - **The indent** hangs: a line that wraps starts under the text, not under
-  the mark: 0.95 of the text's size from the mark's left for a bullet, and
-  1.29 for a number, which holds two digits. That is closer than
-  PowerPoint's own buttons set it (13.5 and 18 pt, for text up to 12 pt).
+  the mark. The text is 0.95 of its size from a bullet's left, and 1.29
+  from a number's, which holds two digits: closer than PowerPoint's own
+  buttons set it (13.5 and 18 pt, for text up to 12 pt).
   A number too wide for it has its text right after it.
 - **`level N`**, 1 to 5, after the mark's kind, sets the item below the
   last one before it on a shallower level: its mark goes under that item's
@@ -571,8 +572,8 @@ box "This term" bold \
   with no mark is written as having none.
 - It is an error on a string of an object with no text inside it (a line,
   an image), with `vertical`, and with an `above` or `below` string.
-- `--renderer direct` draws a stand-in for a bullet whose font, Wingdings
-  for most, isn't installed. That is no warning: PowerPoint has it.
+- `--renderer direct` draws a stand-in for a bullet where its font,
+  Wingdings, isn't installed. That is no warning: PowerPoint has it.
 
 ### 3.4 Preset shapes: `shape`
 

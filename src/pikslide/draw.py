@@ -58,6 +58,7 @@ from .pptx_writer import (
     _is_east_asian,
     _label_corners,
     _line_label_rects,
+    _wrap,
     slide_setup,
 )
 
@@ -350,9 +351,10 @@ class _Painter:
         for i, (text, flags) in enumerate(shape.texts):
             size_in = self.metrics.size_pt(flags, shape.text_sizes) / 72
             size_px = max(1, round(size_in * self.scale))
+            em = size_px / size_in  # pixels to the inch at a whole size_px: breaks lines where layout did
             color = self.rgb(string_color(shape, i, _SLIDES) or Color(rgb=0))
             runs = self.metrics.run_fonts(text, flags, shape.text_sizes, shape.typeface, size_px, shape.lang)
-            pieces = _wrap(runs, (fb - ft) * self.scale, _column_advance) if wrap and fb > ft else [runs]
+            pieces = _wrap(runs, (fb - ft) * em, _column_advance) if wrap and fb > ft else [runs]
             for column_runs in map(_merged, pieces):
                 length = sum(run.column_length() for run in column_runs) / self.scale
                 if "ljust" in flags:
@@ -384,9 +386,10 @@ class _Painter:
         for i, (text, flags) in enumerate(shape.texts):
             size_in = self.metrics.size_pt(flags, shape.text_sizes) / 72
             size_px = max(1, round(size_in * self.scale))
+            em = size_px / size_in  # pixels to the inch at a whole size_px: breaks lines where layout did
             color = self.rgb(string_color(shape, i, _SLIDES) or Color(rgb=0))
             runs = self.metrics.run_fonts(text, flags, shape.text_sizes, shape.typeface, size_px, shape.lang)
-            for k, line_runs in enumerate(_wrap(runs, (fr - fl) * self.scale) if wrap and fr > fl else [runs]):
+            for k, line_runs in enumerate(_wrap(runs, (fr - fl) * em) if wrap and fr > fl else [runs]):
                 line_runs = _merged(line_runs)
                 width = sum(run.length() for run in line_runs) / self.scale
                 if "ljust" in flags:
@@ -703,73 +706,6 @@ def _pixels(inches: float, dpi: int) -> int:
     576ths of an inch, then to the pixel (checked: a side of 457.4998
     pixels comes out 458, one of 2294.61 2294)."""
     return max(1, round(round(int(inches * 914400) / 1587.5) * dpi / 576))
-
-
-# Japanese line breaking (kinsoku, JIS X 4051), as PowerPoint does it:
-# what can't start a line takes the character before it along to the
-# next (checked: 「業務フロー」 breaks before ロ, not before ー), and what
-# can't end one goes on to the next.
-_NO_LINE_START = set("、。，．・：；？！ー‐－～〜」』）】〕〉》｝］’”ゝゞヽヾ々〻"
-                     "ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶ")
-_NO_LINE_END = set("「『（【〔〈《｛［‘“")
-
-
-def _wrap(runs: list[FontRun], width: float, measure=None) -> list[list[FontRun]]:
-    """`runs` broken into lines no wider than `width` pixels where
-    PowerPoint would break them: after a space, or between East Asian
-    characters but as Japanese line breaking allows (_NO_LINE_START,
-    _NO_LINE_END), or else anywhere in a word too long for a line of its
-    own. `measure(run, text)` gives a piece's length: its width, unless
-    given (a column's length, for vertical text)."""
-    pieces: list[FontRun] = []
-    for run in runs:
-        word = ""
-        for ch in run.text:
-            if _is_east_asian(ch):
-                if word:
-                    pieces.append(run._replace(text=word))
-                    word = ""
-                pieces.append(run._replace(text=ch))
-            else:
-                word += ch
-                if ch == " ":
-                    pieces.append(run._replace(text=word))
-                    word = ""
-        if word:
-            pieces.append(run._replace(text=word))
-
-    def length(piece: FontRun, text: str | None = None) -> float:
-        text = piece.text if text is None else text
-        return measure(piece, text) if measure else piece.length(text)
-
-    lines: list[list[FontRun]] = [[]]
-    used = 0.0
-    for piece in pieces:
-        w = length(piece, piece.text.rstrip(" "))
-        if lines[-1] and used + w > width:
-            carried: list[FontRun] = []
-            if piece.text[:1] in _NO_LINE_START and len(lines[-1]) > 1:
-                carried.append(lines[-1].pop())
-            while len(lines[-1]) > 1 and lines[-1][-1].text[-1:] in _NO_LINE_END:
-                carried.insert(0, lines[-1].pop())
-            lines.append(carried)
-            used = sum(length(c) for c in carried)
-        while not lines[-1] and w > width and len(piece.text) > 1:
-            # A word too long for a line of its own: as much as fits.
-            text = piece.text
-            n = max(1, max((k for k in range(1, len(text)) if length(piece, text[:k]) <= width), default=1))
-            lines[-1].append(piece._replace(text=text[:n]))
-            lines.append([])
-            piece = piece._replace(text=text[n:])
-            w = length(piece, piece.text.rstrip(" "))
-        lines[-1].append(piece)
-        used += length(piece)
-    out = []
-    for line in lines:
-        if line:
-            *head, last = line
-            out.append(head + [last._replace(text=last.text.rstrip(" "))])
-    return out or [[]]
 
 
 def _shade(rgb: tuple[int, int, int], mode: str) -> tuple[int, int, int]:

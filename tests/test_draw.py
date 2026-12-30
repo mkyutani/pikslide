@@ -276,6 +276,22 @@ def test_text_wraps_after_a_space_between_east_asian_characters_or_in_a_word_too
     assert _lines("abc「de", 40) == ["abc", "「de"]
 
 
+def test_a_line_breaks_where_powerpoint_breaks_it():
+    # Issue #115, each checked in PowerPoint. One comma or full stop hangs
+    # past the end of a line, and no other mark.
+    assert _lines("あああああ。いい", 50) == ["あああああ。", "いい"]
+    assert _lines("ああああ」。いい", 50) == ["ああああ」。", "いい"]
+    assert _lines("あああああ」いい", 50) == ["ああああ", "あ」いい"]
+    # Marks that can't start a line stay together with what is before them.
+    assert _lines("ああああ。」いい", 50) == ["あああ", "あ。」いい"]
+    assert _lines("ああああ）、いい", 40) == ["あああ", "あ）、い", "い"]
+    # A Latin mark can't start one either, after an East Asian character.
+    assert _lines("ああああは.pik", 50) == ["ああああ", "は.pik"]
+    # After a hyphen; and no comma hangs on a Latin word that can move.
+    assert _lines("aa-bb-cccccc", 80) == ["aa-bb-", "cccccc"]
+    assert _lines("aa bbb, cc", 60) == ["aa", "bbb,", "cc"]
+
+
 def test_dashes():
     pieces = _dashes([(0.0, 0.0), (10.0, 0.0), (10.0, 10.0)], 4.0, 3.0)
     assert [p[0] for p in pieces] == [(0, 0), (7, 0), (10, 4.0)]

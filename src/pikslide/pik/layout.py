@@ -541,6 +541,11 @@ class Shape:
     East Asian vertical text (`eaVert`): each string a column, the first
     on the right; East Asian characters upright, others turned a quarter
     clockwise."""
+    wrap: bool = False
+    """`wrap` (issue #115): its text broken into lines where it reaches
+    the object's width, which is meant; and, with no height given, the
+    object as tall as they are (_wrap_height()). `fit` stays False, so
+    that a renderer wraps the text."""
     connector_path: str = "straight"
     """`path NAME`: the form of an attached line's connector."""
     ends_named: tuple["Shape | None", "Shape | None"] = field(default=(None, None), compare=False, repr=False)
@@ -1510,6 +1515,10 @@ def _text_placement(shape: Shape, ctx: _Ctx) -> tuple[float, float]:
 # circle or an ellipse: the text box is the largest rectangle inscribed.
 _TEXT_AREA_SCALE = {"circle": math.sqrt(2), "ellipse": math.sqrt(2)}
 
+_MAX_WRAP_HEIGHT = 1000.0
+"""How tall (inches) `wrap` makes an object before it takes its width to
+leave its text no room."""
+
 # The objects whose text wraps inside a fixed-size frame.
 _FRAMED_TEXT_KINDS = {"box", "circle", "ellipse", "oval", "diamond", "cylinder", "file", "shape"}
 
@@ -1538,31 +1547,47 @@ def drawn_size(shape: Shape) -> tuple[float, float]:
     return shape.drawn or (shape.w, shape.h)
 
 
-def _text_area_width(shape: Shape) -> float:
-    """The width PowerPoint sets `shape`'s text in: its preset's text
-    rectangle (text_area.text_rect()), less `margin` on each side. A
-    diamond's rectangle is its middle half, a circle's its inscribed
-    square, a parallelogram's leaves out the slanted ends."""
+def _text_area(shape: Shape, w: float, h: float) -> tuple[float, float]:
+    """The width and height PowerPoint sets `shape`'s text in, drawn `w` x
+    `h`: its preset's text rectangle (text_area.text_rect()), less `margin`
+    on each side and `vmargin` at the top and bottom. A diamond's rectangle
+    is its middle half, a circle's its inscribed square, a parallelogram's
+    leaves out the slanted ends."""
     preset = preset_of(shape)
-    w, h = drawn_size(shape)
     adjust = {}
     if preset == "roundRect" and shape.rad > 0 and min(w, h) > 0:
         # As pptx_writer sets it: the corner radius over the shorter side.
         adjust = {"adj": min(0.5, shape.rad / min(w, h)) * 100000}
-    left, _top, right, _bottom = text_rect(preset, w, h, {**adjust, **shape.adjust})
-    return right - left - 2 * shape.text_margin
+    left, top, right, bottom = text_rect(preset, w, h, {**adjust, **shape.adjust})
+    return right - left - 2 * shape.text_margin, bottom - top - 2 * shape.text_vmargin
+
+
+def _text_area_width(shape: Shape) -> float:
+    """The width of `shape`'s text area (_text_area())."""
+    return _text_area(shape, *drawn_size(shape))[0]
 
 
 def _text_area_height(shape: Shape) -> float:
-    """The height PowerPoint sets `shape`'s vertical text in: its preset's
-    text rectangle, less `vmargin` at the top and bottom."""
-    preset = preset_of(shape)
-    w, h = drawn_size(shape)
-    adjust = {}
-    if preset == "roundRect" and shape.rad > 0 and min(w, h) > 0:
-        adjust = {"adj": min(0.5, shape.rad / min(w, h)) * 100000}
-    _left, top, _right, bottom = text_rect(preset, w, h, {**adjust, **shape.adjust})
-    return bottom - top - 2 * shape.text_vmargin
+    """The height of `shape`'s text area (_text_area())."""
+    return _text_area(shape, *drawn_size(shape))[1]
+
+
+def wrapped_widths(metrics, shape: Shape, text: str, flags: list[str], width: float) -> list[float]:
+    """How wide each line of `text`, a string of `shape`, is, broken into
+    lines no wider than `width`: its FontMetrics' `line_widths()`, or, for
+    one with none, full lines and a last one of what is left."""
+    measure = getattr(metrics, "line_widths", None)
+    if measure is not None:
+        return measure(text, flags, shape.text_sizes, shape.typeface, shape.lang, width)
+    whole = metrics.text_width(text, flags, shape.text_sizes, shape.typeface, shape.lang)
+    full = max(0, math.ceil(whole / width - 1e-9) - 1)
+    return [width] * full + [whole - full * width]
+
+
+def _wrapped_height(shape: Shape, width: float, ctx: _Ctx) -> float:
+    """How tall `shape`'s strings are, broken into lines `width` wide."""
+    return sum(len(wrapped_widths(ctx.metrics, shape, text, flags, width))
+               * ctx.metrics.line_height(flags, shape.text_sizes) for text, flags in shape.texts)
 
 
 def _column_length(metrics, text: str, flags: list[str], sizes: dict[str, float] | None, typeface: str,
@@ -1578,7 +1603,19 @@ def _check_text_overflow(shape: Shape, label: str | None, ctx: _Ctx) -> None:
     area -- its preset's text rectangle less `margin` on each side (issues
     #8, #12). A renderer word-wraps such text (Shape.fit), which would
     otherwise go unnoticed. A one-character string can't wrap, so it never
-    counts."""
+    counts. With `wrap` it's meant, and what is told is lines taller than
+    the text area (issue #115)."""
+    if shape.wrap and shape.texts:
+        width, usable = _text_area(shape, *drawn_size(shape))
+        tall = _wrapped_height(shape, width, ctx) if width > 0.0 else math.inf
+        if tall > usable + 1e-6:
+            what = label if label is not None else f'{shape.kind} "{shape.texts[0][0]}"'
+            size = (f"wrapped text overflows the usable height ({tall:.2f} in > {max(usable, 0.0):.2f} in)"
+                    if width > 0.0 else "its width leaves its text no room to wrap in")
+            advice = ("make it bigger" if shape.kind == "circle"
+                      else "heighten or widen it, or leave its height out")
+            ctx.warnings.append(LayoutWarning(f"{what}: {size}; {advice}", (shape.name,) if shape.name else ()))
+        return
     if shape.fit or shape.kind not in _FRAMED_TEXT_KINDS:
         return
     if shape.vertical:
@@ -1608,7 +1645,7 @@ def _check_text_overflow(shape: Shape, label: str | None, ctx: _Ctx) -> None:
         what = label if label is not None else f'{shape.kind} "{shape.texts[0][0]}"'
         ctx.warnings.append(LayoutWarning(
             f"{what}: text overflows the usable width ({widest:.2f} in > {usable:.2f} in) and will wrap; "
-            "widen it, reduce margin, or use fit",
+            "widen it, reduce margin, use fit, or, if it's meant to, wrap",
             (shape.name,) if shape.name else (),
         ))
 
@@ -1961,6 +1998,57 @@ def _autosize_text(shape: Shape, ctx: _Ctx) -> None:
     shape.fit = True
 
 
+def _check_wrap(shape: Shape, build: "_Build") -> None:
+    """What `wrap` (issue #115) can't go with."""
+    if build.fit:
+        raise LayoutError("both 'wrap' and 'fit' on one object: 'wrap' breaks the text at the object's width, "
+                          "'fit' makes the object as wide as the text; leave one out")
+    if shape.vertical:
+        raise LayoutError("'wrap' doesn't apply to vertical text")
+    if any(flag in ("above", "below") for _text, flags in shape.texts for flag in flags):
+        raise LayoutError("'above' and 'below' don't apply to wrapped text")
+    if shape.w <= 0.0:
+        raise LayoutError(f"'wrap' on {_a(shape.kind)} with no width to break its text at: give it one, "
+                          f"such as 'width 2'")
+
+
+def _wrap_height(shape: Shape, ctx: _Ctx) -> None:
+    """Make a `wrap` object just as tall as its text area needs to be to
+    hold its strings, broken into lines at the area's width (issue #115).
+    How wide and tall the area is can both depend on the shape's height
+    (an arrow's head is as long as its shorter side), so try heights, each
+    a little taller, until one holds the text, then close in on the least."""
+    heights: dict[float, float] = {}
+
+    def holds(h: float) -> bool:
+        if shape.kind == "oval":
+            shape.rad = 0.5 * min(shape.w, h)  # as _round_oval() will set it
+        if shape.handles:
+            shape.adjust.update(_handle_values(shape, shape.w, h))
+        width, height = _text_area(shape, shape.w, h)
+        if width <= 0.0 or height <= 0.0:
+            return False
+        if width not in heights:
+            heights[width] = _wrapped_height(shape, width, ctx)
+        return heights[width] <= height + 1e-9
+
+    adjust = dict(shape.adjust)
+    low, high = 0.0, ctx.metrics.line_height([], shape.text_sizes)
+    while not holds(high):
+        low, high = high, high * 1.25
+        if high > _MAX_WRAP_HEIGHT:
+            raise LayoutError(f"{_a(shape.kind)} {shape.w:.2f} in wide leaves its text no room to wrap in: "
+                              "widen it, or reduce margin")
+    for _ in range(40):
+        middle = (low + high) / 2
+        if holds(middle):
+            high = middle
+        else:
+            low = middle
+    shape.adjust = adjust
+    shape.h = high
+
+
 def _size_image(shape: Shape, ctx: _Ctx) -> None:
     """Apply docs/spec.md SS3.5's sizing rule: both `width` and `height`
     given -> stretched (already done by plain NumProperty application, and
@@ -2006,6 +2094,8 @@ class _Build:
     fill: ast.ColorProperty | None = None
     """A line's `fill`, as written: an error unless the line is closed (issue #53)."""
     fit: bool = False
+    height_given: bool = False
+    """Whether a height was written, or copied by `same`: `wrap` keeps it."""
     then_flag: bool = False
     behind: Shape | None = None
     """The object `behind X` names (docs/spec.md SS3.1, ext), resolved here
@@ -2200,6 +2290,7 @@ def _apply_attribute(attr: ast.Attribute, shape: Shape, build: "_Build", ctx: _C
                 shape.h, shape.rad = value, value / 2
         elif attr.name == "height":
             shape.h = value
+            build.height_given = True
             if round_:
                 shape.w, shape.rad = value, value / 2
         elif attr.name in ("radius", "diameter") and shape.kind == "oval":
@@ -2254,6 +2345,11 @@ def _apply_attribute(attr: ast.Attribute, shape: Shape, build: "_Build", ctx: _C
                 raise LayoutError(f"'vertical' is only valid on an object with text in it (a box, a shape, a text, "
                                   f"...), not {_a(shape.kind)}")
             shape.vertical = True
+        elif attr.name == "wrap":
+            if shape.kind not in _FRAMED_TEXT_KINDS and shape.kind != "text":
+                raise LayoutError(f"'wrap' is only valid on an object with text in it (a box, a shape, a text, "
+                                  f"...), not {_a(shape.kind)}")
+            shape.wrap = True
         elif attr.name == "thick":
             shape.sw *= 1.5
         elif attr.name == "thin":
@@ -2326,6 +2422,7 @@ def _apply_attribute(attr: ast.Attribute, shape: Shape, build: "_Build", ctx: _C
         if same_from is not None:
             if shape.kind not in LINE_LIKE:
                 shape.w, shape.h = drawn_size(same_from)
+                build.height_given = True
             shape.rad = same_from.rad
             shape.sw = same_from.sw
             shape.dashed = same_from.dashed
@@ -2558,6 +2655,10 @@ def _layout_object(stmt: ast.ObjectStatement, direction: int, prev: Shape | None
     if shape.vertical and any(flag in ("above", "below") for _text, flags in shape.texts for flag in flags):
         raise LayoutError("'above' and 'below' don't apply to vertical text: each string is a column of its own")
 
+    if shape.wrap:
+        _check_wrap(shape, build)
+        if shape.texts and not build.height_given and shape.kind != "circle":
+            _wrap_height(shape, ctx)
     if build.fit:
         _autosize_text(shape, ctx)
 

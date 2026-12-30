@@ -277,6 +277,7 @@ attribute       ::= numprop relexpr
                    | "tip" "at" position             (* callouts only *)
                    | "rotate" expr                   (* preset shapes only *)
                    | "vertical"                      (* objects with text *)
+                   | "wrap"                          (* objects with text *)
                    | "flipH" | "flipV"               (* preset shapes only *)
                    | "attach"                        (* lines and arrows only *)
                    | "path" connector-path           (* with attach only *)
@@ -440,6 +441,7 @@ names. Written as one, a reserved word is an error that says so:
 | `href` | a string attribute: where the string links to |
 | `adjust`, `tip`, `rotate`, `flipH`, `flipV` | attributes of `shape` |
 | `attach`, `path` | attributes of `line` and `arrow` |
+| `wrap` | an object attribute: breaks its text at its width |
 | `major`, `medium`, `large` | string attributes |
 | `stroke` | the stroke attribute group, and the default line color |
 | `theme` | builds a theme color from a slot name, `theme "accent1"` |
@@ -478,6 +480,9 @@ Semantic constraints the grammar cannot express (each is an error):
 - an unknown color name;
 - `attach` on anything other than a `line` or an `arrow`, an attached
   line with neither end on an object, and `path` without `attach`;
+- `wrap` on an object with no text inside it (a line, an image, a block, a
+  `dot`, a `move`), on a `text` with no width, or with `fit`, `vertical`
+  or an `above` or `below` string;
 - assigning to `layout` outside a settings file ([spec.md](spec.md) §3.8).
 
 A name that merely looks like a theme slot but is not one (`accent7`) is an
@@ -537,7 +542,9 @@ dashing), `invis` (hide it) and `dashed`/`dotted` with an optional length
 (default `dashwid`); `ljust`/`rjust` align all of the object's strings
 (see *Text*); `cw`/`ccw` set which way an arc turns (`ccw` by default); `<-`/`->`/`<->` add arrowheads,
 and `start`/`end` set the kind and size of the one at that end, over them;
-`fit` sizes the object to its text; `chop` shortens a line's ends to the
+`fit` sizes the object to its text; `wrap` breaks its text into lines at
+its width, and with no height given makes it as tall as they are
+([spec.md](spec.md) §3.3); `chop` shortens a line's ends to the
 objects it joins: to where it crosses a circle's or an ellipse's
 outline, and to the compass point facing it on any other object
 ([spec.md](spec.md) §3.2); `attach` attaches a line's ends to the

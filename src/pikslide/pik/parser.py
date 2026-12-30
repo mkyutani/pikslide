@@ -38,6 +38,7 @@ _BOOLPROP_NAME = {
     TokType.CCW: "ccw",
     TokType.GROUP: "group",
     TokType.VERTICAL: "vertical",
+    TokType.WRAP: "wrap",
 }
 
 # The attributes only a `stroke` group can hold (docs/grammar.md, Objects).

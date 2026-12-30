@@ -19,7 +19,9 @@ from pptx.util import Inches
 from pikslide.pik import parse
 from pikslide.pik.layout import LayoutError
 from pikslide.pik.layout import flatten_shapes
-from pikslide.pptx_writer import _content_bbox, object_list, resolve_for_pptx, write_pptx
+from pikslide.pptx_writer import (
+    PilFontMetrics, _content_bbox, _text_rects, object_list, resolve_for_pptx, write_pptx,
+)
 
 FIXTURES_DIR = pathlib.Path(__file__).parent / "fixtures" / "examples"
 EXAMPLE_FILES = sorted(FIXTURES_DIR.glob("*.pik"))
@@ -1268,3 +1270,18 @@ def test_an_oval_is_written_as_a_pill(tmp_path: pathlib.Path):
     oval = render('oval "Start" fit\n', tmp_path).slides[0].shapes[0]
     assert oval.auto_shape_type == MSO_SHAPE.ROUNDED_RECTANGLE
     assert oval.adjustments[0] == pytest.approx(0.5)
+
+
+def test_wrap_wraps_in_powerpoint_and_takes_up_its_lines(tmp_path: pathlib.Path):
+    # Issue #115: as tall as the lines the fonts' own widths make.
+    src = 'text "one two three four five six seven" ljust wrap width 1\n'
+    [shape] = render(src, tmp_path).slides[0].shapes
+    assert shape.text_frame.word_wrap is True
+    result = resolve_for_pptx(parse(src))
+    metrics = PilFontMetrics()
+    [(text, flags)] = result.shapes[0].texts
+    widths = metrics.line_widths(text, flags, None, "", "ja-JP", 0.8)
+    assert len(widths) > 1 and max(widths) <= 0.8
+    assert result.shapes[0].h == pytest.approx(len(widths) * metrics.line_height() + 0.1)
+    [(x0, y0, x1, y1)] = _text_rects(result.shapes[0], metrics)
+    assert (x1 - x0, y1 - y0) == pytest.approx((max(widths), len(widths) * metrics.line_height()))
